@@ -155,22 +155,12 @@ static Ctext avgpool_fc_layer_block(FHEONHEController &fheonHEController, ANNCon
 
 /*************************************************** Encrypted inference *********************************************/
 
-/** access to the context registry of OpenFHE (AddContext is protected) */
-struct ContextRegistry : CryptoContextFactory<DCRTPoly> {
-    static void register_only(const CryptoContext<DCRTPoly> &context) {
-        ReleaseAllContexts();
-        AddContext(context);
-    }
-};
-
 /** the keys of a stage in place of the keys in memory, and the bootstrapping precomputations of its slot count */
 static void use_stage_keys(FHEONHEController &fheonHEController, int stage) {
     vector<int> stageSlots = resnet20_stage_slots();
     fheonHEController.clear_context(stageSlots[(stage + numStages - 1) % numStages]);
+    /** read_evaluation_keys keeps the context of the server registered, so the next ciphertext read from a file belongs to it */
     fheonHEController.read_evaluation_keys(fheonHEController.getContext(), resnet20_stage_key_file(stage));
-    /** loading the keys releases the crypto contexts of OpenFHE: register the context of the server again, so that the
-     *  next ciphertext read from a file belongs to it */
-    ContextRegistry::register_only(fheonHEController.getContext());
     fheonHEController.prepare_bootstrapping(stageSlots[stage]);
 }
 

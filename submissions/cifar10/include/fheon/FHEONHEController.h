@@ -55,10 +55,10 @@ using Ctext = Ciphertext<DCRTPoly>;
  * Security level of the CKKS contexts, chosen when FHEON is compiled (cmake -DSECURITY_LEVEL=...):
  *   0   : performance efficient (HEStd_NotSet). The ring dimension and slots of the model's HEConfig are used as they
  *         are, with a sparse ternary secret. Not a standard security level.
- *   128 : HEStd_128_classic    192 : HEStd_192_classic    256 : HEStd_256_classic
+ *   128 : HEORG24_128    192 : HEORG24_192    256 : HEORG24_256 (HomomorphicEncryption.org security guidelines)
  *         OpenFHE estimates log QP of the modulus chain the model asks for (scale, first modulus, depth, digits) and
- *         takes the smallest ring dimension the HE security standard allows for that log QP (uniform ternary secret;
- *         the bootstrapping contexts use SPARSE_ENCAPSULATED, whose sparse key only serves the bootstrapping). The
+ *         takes the smallest ring dimension the guidelines allow for that log QP (uniform ternary secret; the
+ *         bootstrapping contexts use HYBRID_TERNARY, whose sparse key only serves the modulus raise). The
  *         ring dimension of the HEConfig is ignored; its slot count stays the batch size, unless HEConfig.fillSlots
  *         asks for every slot of that ring (num_slots = ringDim / 2, see slot_scale).
  */

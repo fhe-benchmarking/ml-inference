@@ -96,9 +96,9 @@ double getlogPQ(const DCRTPoly& poly) {
 SecurityLevel FHEONHEController::to_openfhe_security_level(int bits) {
     switch (bits) {
         case 0:   return HEStd_NotSet;
-        case 128: return HEStd_128_classic;
-        case 192: return HEStd_192_classic;
-        case 256: return HEStd_256_classic;
+        case 128: return HEORG24_128;
+        case 192: return HEORG24_192;
+        case 256: return HEORG24_256;
         default:
             throw std::invalid_argument("FHEON security level must be 0 (performance efficient), 128, 192 or 256, not "
                                         + to_string(bits));
@@ -107,7 +107,7 @@ SecurityLevel FHEONHEController::to_openfhe_security_level(int bits) {
 
 string FHEONHEController::security_level_name(int bits) {
     return bits == 0 ? string("performance efficient (HEStd_NotSet)")
-                     : "standard " + to_string(bits) + "-bit (HEStd_" + to_string(bits) + "_classic)";
+                     : "standard " + to_string(bits) + "-bit (HEORG24_" + to_string(bits) + ")";
 }
 
 /**
@@ -115,10 +115,12 @@ string FHEONHEController::security_level_name(int bits) {
  *
  * Performance efficient (0): the ring dimension and slots of the model, a sparse ternary secret and HEStd_NotSet.
  * Standard levels: no ring dimension. OpenFHE estimates log QP of the chain (first modulus, scale, depth and, with
- * hybrid key switching, the P moduli of the digits) and picks the smallest ring dimension the HE standard allows for
- * that log QP at the level, then checks the actual log QP of the moduli it generated. The secret is uniform ternary,
- * which the standard tables cover; contexts with bootstrapping use SPARSE_ENCAPSULATED, a uniform ternary key whose
- * sparse twin only serves the modulus raising of bootstrapping. The batch size stays the model's slot count: the
+ * hybrid key switching, the P moduli of the digits) and picks the smallest ring dimension the HomomorphicEncryption.org
+ * security guidelines (HEORG24 tables, ePrint 2024/463) allow for that log QP at the level, then checks the actual log
+ * QP of the moduli it generated. The secret is uniform ternary, which those tables cover; contexts with bootstrapping
+ * use HYBRID_TERNARY: the same uniform ternary secret, with a sparse secret only for the modulus raise inside the
+ * bootstrapping (the depth, precision and failure probability of SPARSE_ENCAPSULATED, whose main secret is itself
+ * sparse, Hamming weight 192, and not covered by the ternary tables). The batch size stays the model's slot count: the
  * models and controllers encode and rotate within num_slots, which the larger ring replicates (sparse packing).
  */
 static SecretKeyDist fheon_apply_security(CCParams<CryptoContextCKKSRNS>& parameters, int bits, int ringDim,
@@ -129,7 +131,7 @@ static SecretKeyDist fheon_apply_security(CCParams<CryptoContextCKKSRNS>& parame
         dist = SPARSE_TERNARY;
         parameters.SetRingDim(1 << ringDim);
     } else {
-        dist = bootstrapping ? SPARSE_ENCAPSULATED : UNIFORM_TERNARY;
+        dist = bootstrapping ? HYBRID_TERNARY : UNIFORM_TERNARY;
     }
     parameters.SetBatchSize(numSlots);
     parameters.SetSecretKeyDist(dist);
@@ -301,10 +303,10 @@ static string fheon_security_report(const CryptoContext<DCRTPoly>& context, int 
     out << "log Q = " << logQ << ", log QP = " << logQP;
     if (bits != 0) {
         SecurityLevel level = FHEONHEController::to_openfhe_security_level(bits);
-        out << " (the standard allows log QP <= " << StdLatticeParm::FindMaxQ(HEStd_ternary, level, n)
+        out << " (the guidelines allow log QP <= " << StdLatticeParm::FindMaxQ(HEStd_ternary, level, n)
             << " at this ring dimension)";
     } else {
-        uint32_t n128 = StdLatticeParm::FindRingDim(HEStd_ternary, HEStd_128_classic, logQP);
+        uint32_t n128 = StdLatticeParm::FindRingDim(HEStd_ternary, HEORG24_128, logQP);
         out << " (128-bit security would need ring dimension " << n128 << " and a non-sparse secret)";
     }
     out << endl;
@@ -661,7 +663,9 @@ void FHEONHEController::load_context() {
 
     uint32_t approxBootstrapDepth = 4 + 4;  
     uint32_t levelsUsedBeforeBootstrap = mult_depth;
-    circuit_depth = levelsUsedBeforeBootstrap + FHECKKSRNS::GetBootstrapDepth(approxBootstrapDepth, level_budget, SPARSE_TERNARY);
+    auto loadedParams = std::dynamic_pointer_cast<CryptoParametersCKKSRNS>(context->GetCryptoParameters());
+    circuit_depth = levelsUsedBeforeBootstrap + FHECKKSRNS::GetBootstrapDepth(approxBootstrapDepth, level_budget,
+                                                                              loadedParams->GetSecretKeyDist());
 
     num_slots = stoi(read_from_file(keys_folder + "/num_slots.txt"));
     if (utils::verbose_level >= 1) {
@@ -865,12 +869,21 @@ void FHEONHEController::load_bootstrapping_and_rotation_keys(int bootstrap_slots
  * @param rot_file Path to rotation keys file.
  * @return Configured crypto context.
  */
+/** access to the context registry of OpenFHE (AddContext is protected) */
+struct FHEONContextRegistry : CryptoContextFactory<DCRTPoly> {
+    static void add(const CryptoContext<DCRTPoly> &context) { AddContext(context); }
+};
+
 CryptoContext<DCRTPoly> FHEONHEController::read_evaluation_keys(CryptoContext<DCRTPoly> crypto_context, const string &rot_file) {
 
     // Clear any existing eval keys in the provided context to avoid conflicts
     crypto_context->ClearEvalMultKeys();
     crypto_context->ClearEvalAutomorphismKeys();
     CryptoContextFactory<lbcrypto::DCRTPoly>::ReleaseAllContexts();
+    /** register this context again before the keys are read: the deserialized keys, and the ciphertexts read later,
+     *  then belong to it rather than to a new copy. Registering it after loading would need ReleaseAllContexts, which
+     *  (OpenFHE >= 1.5) also clears every evaluation key just loaded */
+    FHEONContextRegistry::add(crypto_context);
     /** return the memory of the cleared keys to the system before the next key set is loaded */
     malloc_trim(0);
     if (utils::verbose_level >= 1) cout << "    (1/4) Clear previous Keys and context!" << endl;
