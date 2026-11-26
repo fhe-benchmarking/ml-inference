@@ -1,0 +1,36 @@
+{
+  "model_name": "resnet20",
+  "dataset_name": "cifar10",
+  "Timing": {
+    "Test dataset generation": "9.1738s",
+    "Key Generation": "22.392s",
+    "Encrypted model preprocessing": "0.0171s",
+    "Input generation": "2.0503s",
+    "Input preprocessing": "0.0027s",
+    "Input encryption": "6.7038s",
+    "Encrypted computation": "14350.8631s",
+    "Result decryption": "8.6468s",
+    "Result postprocessing": "0.0024s",
+    "Harness: Run inference for harness plaintext model": "2.0907s",
+    "Harness: Run quality check": "0.0008s",
+    "Total": "14401.9435s"
+  },
+  "Bandwidth": {
+    "Public and evaluation keys": "26.8G",
+    "Encrypted input": "2.1G",
+    "Encrypted results": "400.3M"
+  },
+  "Quality": {
+    "Encrypted model quality": {
+      "correct_predictions": 93,
+      "total_samples": 100,
+      "accuracy": 0.93
+    },
+    "Harness model quality": {
+      "correct_predictions": 93,
+      "total_samples": 100,
+      "accuracy": 0.93
+    }
+  },
+  "Server Reported": {}
+}
