@@ -40,13 +40,12 @@
 #include "FHEONANNDiagonalController.h"
 
 /**
- * @brief Rotation positions needed by he_convolution_diagonal (stride 1) or
- *        he_convolution_and_shortcut_diagonal (stride 2).
+ * @brief Rotation positions needed by he_convolution_diagonal or he_convolution_and_shortcut_diagonal.
  *
  * @param inputWidth Spatial width of one input channel.
  * @param inputChannels Number of channel blocks in the input ciphertext.
  * @param stride 1 or 2.
- * @param channelGroup Stride 2: channel blocks compacted together in the first channel stage of the downsampling (0 = default, diagonal_channel_group); unused for stride 1.
+ * @param channelGroup Stride 2: channel blocks compacted together in the first channel stage of the downsampling
  * @return Rotation positions.
  */
 vector<int> FHEONANNDiagonalController::generate_diagonal_convolution_rotation_positions(int inputWidth, int inputChannels, int stride, int channelGroup){
@@ -98,7 +97,7 @@ vector<int> FHEONANNDiagonalController::generate_avgpool_linear_rotation_positio
  * @param encryptedInput Input ciphertext of the convolution.
  * @param inputWidth Spatial width of one input channel.
  * @param stride 1 or 2.
- * @param channelGroup Stride 2: channel blocks compacted together in the first channel stage of the downsampling (0 = default, diagonal_channel_group); unused for stride 1.
+ * @param channelGroup Stride 2: channel blocks compacted together in the first channel stage of the downsampling
  * @return Encoding level for the kernel plaintexts.
  */
 int FHEONANNDiagonalController::diagonal_kernel_level(const Ctext& encryptedInput, int inputWidth, int stride, int channelGroup){
@@ -113,8 +112,7 @@ int FHEONANNDiagonalController::diagonal_kernel_level(const Ctext& encryptedInpu
 }
 
 /**
- * @brief Number of channels compacted together in the first channel stage of the stride-2
- *        downsampling; when it is smaller than numChannels a second stage moves the groups.
+ * @brief Number of channels compacted together in the first channel stage of the stride-2 downsampling
  */
 int FHEONANNDiagonalController::diagonal_channel_group(int numChannels){
     return (numChannels >= 16) ? 4 : numChannels;
@@ -136,8 +134,7 @@ Ctext FHEONANNDiagonalController::rescale_pending(const Ctext& input){
 }
 
 /**
- * @brief Evaluate sum_i rotate(input, i * rotation) * masks[i] with a single rotation key,
- *        and rescale the result.
+ * @brief Evaluate sum_i rotate * masks[i] with a single rotation key, and rescale the result.
  */
 Ctext FHEONANNDiagonalController::masked_rotation_sum(Ctext input, const vector<Ptext>& masks, int rotation){
     Ctext result;
@@ -157,14 +154,6 @@ Ctext FHEONANNDiagonalController::masked_rotation_sum(Ctext input, const vector<
 
 /**
  * @brief Evaluate sum_j taps[j] * kernelData[j], skipping the null plaintexts.
- *
- * The first product goes through EvalMult, which sets the level and scaling metadata of the
- * result. When the other taps and plaintexts are at that same level and scale (the normal
- * case: rescaled taps, plaintexts encoded at the level of the taps), their products are
- * accumulated directly on the polynomials through one reused scratch polynomial. EvalMult
- * would allocate and copy a ciphertext and a plaintext for every product, and with hundreds
- * of products per layer those allocations dominate and make the timing erratic.
- * Anything that does not match falls back to EvalMult.
  *
  * @return The sum, or a null ciphertext when every plaintext is null.
  */
@@ -205,8 +194,7 @@ Ctext FHEONANNDiagonalController::plain_inner_product(const vector<Ctext>& taps,
 }
 
 /**
- * @brief Evaluate sum_d rotate(sum_j taps[j] * kernelData[d][j], d * blockSize) with one
- *        rotation per diagonal (Horner form, single rotation key).
+ * @brief Evaluate sum_d rotate with one rotation per diagonal.
  */
 Ctext FHEONANNDiagonalController::diagonal_channel_sum(const vector<Ctext>& taps, const vector<vector<Ptext>>& kernelData, int blockSize){
     Ctext result;
@@ -226,16 +214,6 @@ Ctext FHEONANNDiagonalController::diagonal_channel_sum(const vector<Ctext>& taps
 
 /**
  * @brief 3x3, stride 1, "same" convolution evaluated over channel diagonals.
- *
- * Instead of folding the input channels once per output channel, the kernel is encoded as
- * channel diagonals (FHEONHEController::encode_kernel_diagonal), so the whole layer costs
- * 8 hoisted rotations for the taps, one rotation per diagonal and a single multiplicative
- * level; the padding masks are part of the kernel plaintexts.
- * The channels are stored in consecutive blocks of inputWidth^2 slots. When kernelData has as
- * many diagonals as the ciphertext has blocks, the input is used as is; when it has fewer
- * (encode_kernel_diagonal with an inputPeriod), the input must be zero beyond the first
- * inputPeriod blocks and is replicated first, which needs the rotations
- * -inputPeriod * inputWidth^2, -2 * inputPeriod * inputWidth^2, ... up to half the slots.
  *
  * @param encryptedInput Input ciphertext.
  * @param kernelData [diagonal][tap] plaintexts from encode_kernel_diagonal.
@@ -273,14 +251,6 @@ Ctext FHEONANNDiagonalController::he_convolution_diagonal(const Ctext& encrypted
 
 /**
  * @brief Stride-2 downsampling of several ciphertexts with the same layout, sharing the masks.
- *
- * Every input holds inputChannels channels of inputWidth x inputWidth values in consecutive
- * blocks and fills its slots. Each output keeps the values at the even rows and columns,
- * compacted: channel c of width inputWidth / 2 in block c of the first slots / 4 slots, zeros
- * elsewhere. The positions are moved within the rows (log2(outputWidth) levels), then the rows
- * of every channel (1 level), the channels of every group of channelGroup channels (1 level)
- * and the groups (1 more level when channelGroup < inputChannels). The masks are encoded once
- * at the right levels; the outputs are rescaled.
  *
  * @param inputs Ciphertexts to downsample, all at the same level.
  * @param inputWidth Spatial width of one input channel.
@@ -367,12 +337,6 @@ vector<Ctext> FHEONANNDiagonalController::downsample_channels(const vector<Ctext
 /**
  * @brief 2x2 average pooling (stride 2) on the diagonal layout, with the output repacked for the next layer.
  *
- * The window sums take 3 hoisted rotations and no level; downsample_channels then compacts the
- * even positions. The 1/4 of the average is expected in the weights of the next layer. The
- * output (inputChannels channels of width inputWidth / 2 in consecutive blocks, zeros after
- * them) is replicated and returned with outputSlots slots, so that a following convolution with
- * more output channels can use it directly. outputSlots must be at least slots / 4.
- *
  * @param encryptedInput Input ciphertext, slots = inputChannels * inputWidth^2.
  * @param inputWidth Spatial width of one input channel.
  * @param inputChannels Number of channels.
@@ -426,13 +390,6 @@ vector<int> FHEONANNDiagonalController::generate_avgpool_diagonal_rotation_posit
 /**
  * @brief 3x3 stride-2 convolution and 1x1 stride-2 shortcut evaluated over channel diagonals.
  *
- * The input is downsampled once per stride phase (4 multi-channel downsamples instead of two
- * per output channel); the 9 stride-2 taps are rotations of those phases, and the channels are
- * then mixed as in he_convolution_diagonal. The input slot count must be
- * inputChannels * inputWidth^2. The outputs hold 2 * inputChannels channels of width
- * inputWidth / 2 and are returned with half the slots of the input, properly repacked, so no
- * further slot reduction is needed.
- *
  * @param encryptedInput Input ciphertext.
  * @param kernelData [diagonal][tap] plaintexts from encode_kernel_diagonal (strided = true).
  * @param shortcutKernelData Plaintexts from encode_shortcut_diagonal.
@@ -440,10 +397,7 @@ vector<int> FHEONANNDiagonalController::generate_avgpool_diagonal_rotation_posit
  * @param shortcutBiasInput Shortcut bias from encode_bias_diagonal.
  * @param inputWidth Spatial width of one input channel.
  * @param inputChannels Number of input channels.
- * @param channelGroup Channels compacted together in the first channel stage of the downsampling
- *        (0 = default). Passing inputChannels compacts the channels in a single stage, which
- *        uses one level less and more rotations; the kernels must then be encoded at
- *        diagonal_kernel_level(..., channelGroup) and the keys generated with the same value.
+ * @param channelGroup Channels compacted together in the first channel stage of the downsampling (0 = default).
  * @return Vector containing [convolution_output, shortcut_output].
  */
 vector<Ctext> FHEONANNDiagonalController::he_convolution_and_shortcut_diagonal(const Ctext& encryptedInput, const vector<vector<Ptext>>& kernelData,
@@ -507,11 +461,6 @@ vector<Ctext> FHEONANNDiagonalController::he_convolution_and_shortcut_diagonal(c
 
 /**
  * @brief Global average pooling followed by a linear layer, in one multiplicative level.
- *
- * The channel sums are computed with log2(inputWidth^2) rotations, the averaging factor is
- * part of the weights (FHEONHEController::encode_avgpool_linear), and the per-channel products
- * are folded with log2(inputChannels) rotations. Output k is in slot k.
- * The input slot count must be inputChannels * inputWidth^2.
  *
  * @param encryptedInput Input ciphertext.
  * @param weightMatrix Plaintexts from encode_avgpool_linear.
@@ -594,11 +543,6 @@ vector<int> FHEONANNDiagonalController::generate_linear_diagonal_rotation_positi
 /**
  * @brief Stride-1 "valid" convolution on a strided layout, without compacting the output.
  *
- * See FHEONHEController::encode_kernel_layout for the layout. The cost is k^2 - 1 hoisted
- * rotations for the taps, one rotation per diagonal and per sub shift, and one multiplicative
- * level: the output keeps the row and column strides of the input, so no row has to be moved,
- * and a following pooling or fully connected layer reads it where it is.
- *
  * @param encryptedInput Input ciphertext.
  * @param kernelData [sub shift][diagonal][tap] plaintexts from encode_kernel_layout.
  * @param biasInput Bias plaintext from encode_bias_layout.
@@ -642,10 +586,6 @@ Ctext FHEONANNDiagonalController::he_convolution_layout(const Ctext& encryptedIn
 /**
  * @brief 2x2 sum pooling on a strided layout, without scaling or compacting.
  *
- * The sum of each 2x2 window is left at the position of its top-left value, so the pooled
- * values keep twice the row and column strides of the input. It costs 3 hoisted rotations and
- * no level; the 1/4 of the average is expected in the weights of the next layer.
- *
  * @param encryptedInput Input ciphertext.
  * @param rowStride Slots between two rows of the input.
  * @param colStride Slots between two columns of the input.
@@ -664,13 +604,6 @@ Ctext FHEONANNDiagonalController::he_sumpool_layout(const Ctext& encryptedInput,
 
 /**
  * @brief Fully connected layer evaluated over diagonals with baby-step giant-step rotations.
- *
- * See FHEONHEController::encode_linear_diagonal. The inputs can be anywhere in the slots.
- * The cost is numDiagonals plaintext multiplications, babySteps - 1 hoisted rotations,
- * giantSteps - 1 rotations, log2(slots / numDiagonals) rotations to fold the partial sums,
- * and one multiplicative level. Output k is in slot k and the result is returned with
- * numDiagonals slots, so the following operations (and bootstrapping) work on a small
- * ciphertext.
  *
  * @param encryptedInput Input ciphertext.
  * @param weightDiagonals [giant step][baby step] plaintexts from encode_linear_diagonal.
@@ -741,11 +674,6 @@ Ctext FHEONANNDiagonalController::he_relu_scalar(const Ctext& encryptedInput, do
 /**
  * @brief Homomorphic ReLU of the input divided by a scale: returns ReLU(x / scale), within [0, 1].
  *
- * Unlike he_relu and he_relu_scalar, the output is not multiplied back by the scale (and the
- * scale can be below 1): the next layer is expected to multiply its weights by the scale. The
- * activations then stay within [0, 1], where the approximation and the bootstrapping are most
- * accurate. The depth is the same as he_relu_scalar.
- *
  * @param encryptedInput Ciphertext to activate.
  * @param scale Value with |x| <= scale for every slot.
  * @param polyDegree Degree of approximating polynomial.
@@ -761,11 +689,7 @@ Ctext FHEONANNDiagonalController::he_relu_normalized(const Ctext& encryptedInput
 }
 
 
-
-
-/****************************************************************************************************************
- * Shared interface: the declarations of FHEONANNStandardController, evaluated with the diagonal primitives
- ****************************************************************************************************************/
+/** Shared interface: the declarations of FHEONANNStandardController */
 
 int FHEONANNDiagonalController::linear_baby_steps(int numDiagonals){
     int babySteps = 1;
@@ -787,10 +711,8 @@ FHEONLayout FHEONANNDiagonalController::convolution_layout(const FHEONLayout& la
     return filled;
 }
 
-
 /**
  * @brief Keys of he_linear / he_linear_optimized for maxFCLayeroutputs outputs on a layout.inputSlots-slot input
- *        (num_slots when 0); rotationPosition is unused.
  */
 vector<int> FHEONANNDiagonalController::generate_linear_rotation_positions(int maxFCLayeroutputs, int rotationPosition, const FHEONLayout& layout){
     int numSlots = (layout.inputSlots > 0) ? layout.inputSlots : num_slots;
@@ -801,7 +723,7 @@ vector<int> FHEONANNDiagonalController::generate_linear_rotation_positions(int m
 /************************************************* convolutions *************************************************/
 
 /**
- * @brief 3x3 stride-2 convolution and 1x1 stride-2 shortcut (see he_convolution_and_shortcut_diagonal); half the slots out.
+ * @brief 3x3 stride-2 convolution and 1x1 stride-2 shortcut (see he_convolution_and_shortcut_diagonal)
  */
 vector<Ctext> FHEONANNDiagonalController::he_convolution_and_shortcut_optimized(const Ctext& encryptedInput, const vector<vector<Ptext>>& kernelData,
                             const vector<Ptext>& shortcutKernelData, Ptext& biasVector, Ptext& shortcutBiasVector,
@@ -813,7 +735,7 @@ vector<Ctext> FHEONANNDiagonalController::he_convolution_and_shortcut_optimized(
 /************************************************* poolings *************************************************/
 
 /**
- * @brief Global average pooling: the average of channel c in slot c (two levels). kernelWidth and rotatePositions are unused.
+ * @brief Global average pooling: the average of channel c in slot c (two levels).
  */
 Ctext FHEONANNDiagonalController::he_globalavgpool(Ctext& encryptedInput, int inputWidth, int outputChannels, int kernelWidth, int rotatePositions,
                             const FHEONLayout& layout){
@@ -843,8 +765,7 @@ Ctext FHEONANNDiagonalController::he_globalavgpool(Ctext& encryptedInput, int in
 /************************************************* linear and activation *************************************************/
 
 /**
- * @brief ReLU: scale * ReLU(x / scale) with a scalar scaling, or ReLU(x / scale) within [0, 1] with normalizedOutput.
- *        vectorSize is unused.
+ * @brief ReLU: scale * ReLU with a scalar scaling, or ReLU within [0, 1] with normalizedOutput.
  */
 Ctext FHEONANNDiagonalController::he_relu(Ctext& encryptedInput, double scale, int vectorSize, int polyDegree, bool normalizedOutput){
     return normalizedOutput ? he_relu_normalized(encryptedInput, scale, polyDegree) : he_relu_scalar(encryptedInput, scale, polyDegree);
@@ -857,10 +778,7 @@ Ctext FHEONANNDiagonalController::he_sum_two_ciphertexts(Ctext& firstInput, Ctex
 /************************************************* rotation keys (optimized set) *************************************************/
 
 /**
- * @brief Keys of he_convolution and he_convolution_and_shortcut_optimized. padding 0: strided "valid" layout. Otherwise
- *        channel-diagonal convolution (stride 1 or 2, layout.channelGroup for stride 2); a stride-1 layer with fewer input
- *        than output channels also gets the rotations replicating its input (on layout.inputSlots slots,
- *        outputChannels * inputWidth^2 when 0).
+ * @brief Keys of he_convolution and he_convolution_and_shortcut_optimized.
  */
 vector<int> FHEONANNDiagonalController::generate_convolution_rotation_positions(int inputWidth, int inputChannels, int outputChannels,
                                                     int kernelWidth, int padding, int stride, const FHEONLayout& layout){
@@ -880,8 +798,7 @@ vector<int> FHEONANNDiagonalController::generate_convolution_rotation_positions(
 }
 
 /**
- * @brief Keys of he_avgpool (strided layout when layout.rowStride is set, compacted onto layout.outputSlots slots
- *        otherwise) or, when kernelWidth == inputWidth, of he_globalavgpool.
+ * @brief Keys of he_avgpool or, when kernelWidth == inputWidth, of he_globalavgpool.
  */
 vector<int> FHEONANNDiagonalController::generate_avgpool_rotation_positions(int inputWidth, int kernelWidth, int stride, int inputChannels, const FHEONLayout& layout){
     int inputSize = inputWidth * inputWidth;
@@ -900,9 +817,7 @@ vector<int> FHEONANNDiagonalController::generate_avgpool_rotation_positions(int 
 /************************************************* operations (optimized set) *************************************************/
 
 /**
- * @brief Convolution. padding 1: 3x3 "same" stride-1 convolution over channel diagonals (stride 2 goes through
- *        he_convolution_and_shortcut_optimized). padding 0: "valid" kernelWidth x kernelWidth convolution on the strided
- *        layout of layout (see he_convolution_layout; kernel from encode_convolution_kernel with padding 0).
+ * @brief Convolution. padding 1: 3x3 "same" stride-1 convolution over channel diagonals.
  */
 Ctext FHEONANNDiagonalController::he_convolution(Ctext& encryptedInput, vector<vector<Ptext>>& kernelData, Ptext& biasInput,
                             int inputWidth, int inputChannels, int outputChannels, int kernelWidth, int padding, int stride,
@@ -925,9 +840,7 @@ Ctext FHEONANNDiagonalController::he_convolution(Ctext& encryptedInput, vector<v
 }
 
 /**
- * @brief 2x2 stride-2 pooling returning window sums (avgpool_weight_scale gives the 1/4 for the next weights): left in
- *        place on the strided layout when layout.rowStride is set (rows layout.rowStride slots apart), compacted onto
- *        layout.outputSlots slots (a quarter of the input when 0) otherwise.
+ * @brief 2x2 stride-2 pooling returning window sums.
  */
 Ctext FHEONANNDiagonalController::he_avgpool(Ctext encryptedInput, int imgCols, int outputChannels, int kernelWidth, int stride, const FHEONLayout& layout){
     if (kernelWidth != 2 || stride != 2) {
@@ -941,8 +854,7 @@ Ctext FHEONANNDiagonalController::he_avgpool(Ctext encryptedInput, int imgCols, 
 }
 
 /**
- * @brief Linear layer over the flattened diagonals of encode_linear_weights (see he_linear_diagonal); the output has
- *        weightMatrix.size() slots. rotatePositions is unused.
+ * @brief Linear layer over the flattened diagonals of encode_linear_weights (see he_linear_diagonal)
  */
 Ctext FHEONANNDiagonalController::he_linear(Ctext& encryptedInput, vector<Ptext>& weightMatrix, Ptext& biasInput, int inputSize, int outputSize, int rotatePositions,
                             const FHEONLayout& layout){
@@ -969,10 +881,7 @@ double FHEONANNDiagonalController::avgpool_weight_scale(int kernelWidth){
 }
 
 /**
- * @brief Encode a convolution kernel. padding 0: strided "valid" layout of he_convolution (flattened [sub shift][diagonal]).
- *        Otherwise channel diagonals: numSlots is the slot count of the input ciphertext; stride 2 encodes for the half-slot
- *        output of he_convolution_and_shortcut_optimized; a stride-1 layer with fewer input than output channels gets a
- *        replicated input.
+ * @brief Encode a convolution kernel.
  */
 vector<vector<Ptext>> FHEONANNDiagonalController::encode_convolution_kernel(FHEONHEController& heController, vector<vector<vector<vector<double>>>>& kernelData,
                             int inputWidth, int numSlots, int encodeLevel, int stride, int padding, const FHEONLayout& layout){
@@ -1000,7 +909,7 @@ vector<vector<Ptext>> FHEONANNDiagonalController::encode_convolution_kernel(FHEO
 }
 
 /**
- * @brief Encode a convolution bias for an output of numSlots slots (the strided layout when layout.rowStride is set).
+ * @brief Encode a convolution bias for an output of numSlots slots.
  */
 Ptext FHEONANNDiagonalController::encode_convolution_bias(FHEONHEController& heController, vector<double>& biasData, int outputWidth, int numSlots, int encodeLevel,
                             const FHEONLayout& layout){
@@ -1015,7 +924,7 @@ Ptext FHEONANNDiagonalController::encode_convolution_bias(FHEONHEController& heC
 }
 
 /**
- * @brief Encode the 1x1 stride-2 shortcut kernel as diagonals; numSlots is the slot count of the input ciphertext.
+ * @brief Encode the 1x1 stride-2 shortcut kernel as diagonals
  */
 vector<Ptext> FHEONANNDiagonalController::encode_shortcut_kernel(FHEONHEController& heController, vector<vector<double>>& kernelData, int inputWidth, int numSlots, int encodeLevel,
                             const FHEONLayout& layout){
@@ -1025,8 +934,7 @@ vector<Ptext> FHEONANNDiagonalController::encode_shortcut_kernel(FHEONHEControll
 }
 
 /**
- * @brief Encode a linear layer as its diagonals, flattened for he_linear_optimized: input i in the slots
- *        layout.inputPositions[i] (slot i when empty) of a numSlots-slot ciphertext, weights times layout.weightScale.
+ * @brief Encode a linear layer as its diagonals, flattened for he_linear_optimized.
  */
 vector<Ptext> FHEONANNDiagonalController::encode_linear_weights(FHEONHEController& heController, vector<vector<double>>& weightData, int numSlots, int encodeLevel,
                             const FHEONLayout& layout){

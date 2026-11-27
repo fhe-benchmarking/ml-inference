@@ -63,8 +63,7 @@ int main(int argc, char *argv[]) {
 			}
 		}
 
-		// ResNet20Diagonal input: the 3072 values (channel-major) in the first slots of a 2^14-slot ciphertext, zeros in
-		// the other slots, encrypted at the level of the circuit before its first bootstrapping
+		// the 3072 values (channel-major) in the first slots, encrypted at the input level of the circuit
 		std::vector<double> input_values(input_vector.begin(), input_vector.end());
 		Plaintext plaintext = cc->MakeCKKSPackedPlaintext(input_values, 1, input_level);
 		ctxt = cc->Encrypt(pk, plaintext);

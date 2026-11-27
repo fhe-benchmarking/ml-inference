@@ -64,8 +64,7 @@ int main(int argc, char *argv[]) {
 	auto size = static_cast<InstanceSize>(std::stoi(argv[1]));
 	InstanceParams prms(size);
 
-	// The context, the public key and the relinearization key of the client (no secret key: the server never decrypts).
-	// The bootstrapping and rotation keys of every stage are loaded by the model, stage by stage
+	// public context and relinearization key of the client (no secret key)
 	std::cout << "         [server] Loading keys" << std::endl;
 	CryptoContext<DCRTPoly> context;
 	FHEONHEController fheonHEController(context);

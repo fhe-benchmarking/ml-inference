@@ -49,9 +49,7 @@ void FHEONANNStandardController::setContext(CryptoContext<DCRTPoly>& in_context)
     context = in_context;
 }
 
-/** rotations of downsample(inputWidth, stride): the binary row juxtaposition (same expressions as downsample, so
- *  outputWidth/2 for a width that is not a power of two) and the row shift. downsample_with_multiple_channels adds the
- *  channel shift inputSize - outputSize. */
+/** rotations of downsample: the binary row juxtaposition and the row shift. */
 static void add_downsample_rotation_positions(vector<int>& keys_position, int inputWidth, int stride, int numChannels = 1) {
     int width_out = inputWidth/stride;
     for (int s = 1; s < log2(width_out); s++) {
@@ -82,9 +80,7 @@ static vector<int> unique_rotation_positions(vector<int> keys_position) {
 }
 
 /**
- * @brief Rotation positions of EvalSum(ciphertext, sumSize) as used by he_linear, he_linear_optimized and
- * he_globalavgpool: EvalSum adds the rotations by the powers of two below sumSize. They replace the EvalSum keys of the
- * full batch (EvalSumKeyGen), which are the same automorphisms for all powers of two below the number of slots.
+ * @brief Rotation positions of EvalSum as used by he_linear and he_globalavgpool.
  *
  * @param sumSize Largest number of slots summed by EvalSum.
  * @return List of rotation steps.
@@ -106,7 +102,7 @@ vector <int> FHEONANNStandardController::generate_sum_rotation_positions(int sum
  * @param kernelWidth Dimension of square kernel.
  * @param padding Size of zero padding.
  * @param stride Convolution stride.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return List of unique rotation steps.
  */
 vector <int> FHEONANNStandardController::generate_convolution_rotation_positions(int inputWidth, int inputChannels, int outputChannels,
@@ -116,8 +112,7 @@ vector <int> FHEONANNStandardController::generate_convolution_rotation_positions
         return generate_optimized_convolution_rotation_positions(inputWidth, inputChannels, outputChannels, stride);
     }
 
-    /** he_convolution: kernel slices (1 ... kernelWidth-1 and inputWidth), input channel sum (inputSize), rows placed
-     *  in Horner form (-width_out) or downsample when strided, output channels placed in Horner form (-width_out_sq) */
+    /** he_convolution: kernel slices, input channel sum */
     vector<int> keys_position;
     int width_out = ((inputWidth - kernelWidth)/stride)+1;
     for(int i=1; i < kernelWidth;i++){
@@ -149,7 +144,7 @@ vector <int> FHEONANNStandardController::generate_convolution_rotation_positions
  * @param kernelWidth Dimension of pooling window.
  * @param stride Pooling stride.
  * @param inputChannels Number of channels.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return List of unique rotation steps.
  */
 vector <int> FHEONANNStandardController::generate_avgpool_rotation_positions(int inputWidth, int kernelWidth,
@@ -159,8 +154,7 @@ vector <int> FHEONANNStandardController::generate_avgpool_rotation_positions(int
         return generate_avgpool_optimized_rotation_positions(inputWidth, inputChannels, kernelWidth, stride, true);
     }
     
-    /** he_avgpool: kernel slices (1 ... kernelWidth-1 and inputWidth), channel shifts (inputSize), downsample of every
-     *  channel and channels placed in Horner form (-outputSize); a width of at most 2 merges the shifted channels */
+    /** he_avgpool: kernel slices, channel shifts */
     vector<int> keys_position;
     int width_avgpool_out = (inputWidth/stride);
     int width_sq = inputWidth*inputWidth;
@@ -192,14 +186,13 @@ vector <int> FHEONANNStandardController::generate_avgpool_rotation_positions(int
  * @param outputChannels Number of output channels.
  * @param stride Convolution stride.
  * @param stridingType Type of striding optimization.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return List of unique rotation steps.
  */
 vector <int> FHEONANNStandardController::generate_optimized_convolution_rotation_positions(
     int inputWidth,  int inputChannels, int outputChannels, int stride, string stridingType, const FHEONLayout& layout){
         
-    /** 3x3 kernel slices (-1, 1, -inputWidth, inputWidth) and the input channel sum (inputSize) of
-     *  he_convolution_optimized, he_convolution_and_shortcut_optimized and their _with_multiple_channels variants */
+    /** 3x3 kernel slices and the input channel sum of he_convolution_optimized */
     vector<int> keys_position;
     int inputWidth_sq = pow(inputWidth, 2);
     int width_out = (inputWidth/stride);
@@ -229,16 +222,14 @@ vector <int> FHEONANNStandardController::generate_optimized_convolution_rotation
             }
         }
         else if(stridingType == "single_channel"){
-            /** he_convolution_optimized / he_convolution_and_shortcut_optimized: downsample of every output channel,
-             *  output channels placed in Horner form (-width_out_sq) */
+            /** he_convolution_optimized / he_convolution_and_shortcut_optimized: downsample and Horner placement */
             add_downsample_rotation_positions(keys_position, inputWidth, stride);
             if (outputChannels > 1) {
                 keys_position.push_back(-width_out_sq);
             }
         }
         else if(stridingType == "multi_channels"){
-            /** _with_multiple_channels: the outputs of a group of inputChannels are placed in Horner form (-inputSize),
-             *  downsampled together and the groups shifted by -(group * inputChannels * width_out_sq) */
+            /** _with_multiple_channels: the outputs of a group of inputChannels are placed in Horner form */
             if (inputChannels > 1) {
                 keys_position.push_back(-inputWidth_sq);
             }
@@ -255,7 +246,6 @@ vector <int> FHEONANNStandardController::generate_optimized_convolution_rotation
     return unique_rotation_positions(keys_position);
 }
 
-
 /**
  * @brief Generate rotation positions optimized for average pooling.
  *
@@ -266,7 +256,7 @@ vector <int> FHEONANNStandardController::generate_optimized_convolution_rotation
  * @param globalPooling Whether it's global average pooling.
  * @param stridingType Type of striding optimization.
  * @param rotationIndex Base rotation index.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return List of unique rotation steps.
  */
 vector <int> FHEONANNStandardController::generate_avgpool_optimized_rotation_positions(int inputWidth,  int inputChannels, 
@@ -275,8 +265,7 @@ vector <int> FHEONANNStandardController::generate_avgpool_optimized_rotation_pos
     vector<int> keys_position;
     int width_sq = pow(inputWidth, 2);
     if(globalPooling){
-        /** he_globalavgpool: channel shifts (inputSize), EvalSum over a channel, merges of up to rotationIndex sums
-         *  (-1 ... -(rotationIndex - 1)) and the Horner placement of the merged groups (-rotationIndex) */
+        /** he_globalavgpool: channel shifts, EvalSum over a channel */
         if (inputChannels > 1) {
             keys_position.push_back(width_sq);
         }
@@ -289,8 +278,7 @@ vector <int> FHEONANNStandardController::generate_avgpool_optimized_rotation_pos
         return unique_rotation_positions(keys_position);
     }
 
-    /** he_avgpool_optimzed / he_avgpool_optimzed_with_multiple_channels: the 2x2 window (1, inputWidth, inputWidth + 1
-     *  as inputWidth then 1); a width of at most 2 merges the shifted channels */
+    /** he_avgpool_optimzed / he_avgpool_optimzed_with_multiple_channels: the 2x2 window */
     int width_avgpool_out = (inputWidth/stride);
     int width_avgpool_sq = pow(width_avgpool_out, 2);
     keys_position.push_back(1);
@@ -320,8 +308,7 @@ vector <int> FHEONANNStandardController::generate_avgpool_optimized_rotation_pos
             }
         }
         else if(stridingType == "single_channel"){
-            /** he_avgpool_optimzed: channel shifts (inputSize), downsample of every channel, channels placed in Horner
-             *  form (-width_avgpool_sq) */
+            /** he_avgpool_optimzed: channel shifts, downsample of every channel, channels placed in Horner form */
             add_downsample_rotation_positions(keys_position, inputWidth, stride);
             if (inputChannels > 1) {
                 keys_position.push_back(width_sq);
@@ -342,17 +329,14 @@ vector <int> FHEONANNStandardController::generate_avgpool_optimized_rotation_pos
  *
  * @param maxFCLayeroutputs Maximum output size.
  * @param rotationPositions Base rotation steps.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return List of unique rotation steps.
  */
 vector <int> FHEONANNStandardController::generate_linear_rotation_positions(int maxFCLayeroutputs, int rotationPositions, const FHEONLayout& layout){
     
     vector<int> keys_position;
 
-    /** he_linear: merges of up to rotationPositions outputs (-1 ... -(rotationPositions - 1)) and, with more than one
-     *  merged group, their Horner placement (-rotationPositions). he_linear_optimized merges all its outputs at once and
-     *  passes the number of outputs as rotationPositions. The EvalSum rotations come from
-     *  generate_sum_rotation_positions(inputSize). */
+    /** he_linear: merges of up to rotationPositions outputs and their Horner placement */
     add_merge_rotation_positions(keys_position, std::min(rotationPositions, maxFCLayeroutputs));
     if (maxFCLayeroutputs > rotationPositions) {
         keys_position.push_back(-rotationPositions);
@@ -372,7 +356,7 @@ vector <int> FHEONANNStandardController::generate_linear_rotation_positions(int 
  * @param kernelWidth Dimension of square kernel.
  * @param paddingLen Padding size.
  * @param stride Stride size.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Encrypted convolution output.
  */
 Ctext FHEONANNStandardController::he_convolution(Ctext& encryptedInput, vector<vector<Ptext>>& kernelData, Ptext& biasInput,
@@ -413,8 +397,7 @@ Ctext FHEONANNStandardController::he_convolution(Ctext& encryptedInput, vector<v
         }
     }
 
-    // STEP 3-6 - Convolution over all output channels. The channels are placed with a single rotation key:
-    // they are processed from the last one and the result is shifted by one channel before each addition
+    // STEP 3-6 - Convolution over all output channels.
     Ctext strided_cipher;
     Ctext placed;
     for (int out_ch = outputChannels - 1; out_ch >= 0; out_ch--) {
@@ -478,7 +461,7 @@ Ctext FHEONANNStandardController::he_convolution(Ctext& encryptedInput, vector<v
  * @param kernelWidth Dimension of the square convolution kernel.
  * @param padding Size of zero padding to apply.
  * @param stride Convolution stride.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Encrypted output of the convolution layer.
  */
 Ctext FHEONANNStandardController::he_convolution_advanced(Ctext& encryptedInput, vector<vector<Ptext>>& kernelData, Ptext& biasInput, 
@@ -552,7 +535,7 @@ Ctext FHEONANNStandardController::he_convolution_advanced(Ctext& encryptedInput,
  * @param outputChannels Number of output filter channels.
  * @param stride Convolution stride.
  * @param index Optimization index indicator.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Encrypted convolution output.
  */
 Ctext FHEONANNStandardController::he_convolution_optimized(Ctext& encryptedInput,  vector<vector<Ptext>>& kernelData, Ptext& biasInput, 
@@ -621,7 +604,6 @@ Ctext FHEONANNStandardController::he_convolution_optimized(Ctext& encryptedInput
     return finalResults;
 }
 
-
 /**
  * @brief Optimized convolution supporting multiple packed channels.
  *
@@ -631,7 +613,7 @@ Ctext FHEONANNStandardController::he_convolution_optimized(Ctext& encryptedInput
  * @param inputWidth Dimensions of the input channels.
  * @param inputChannels Number of input channels.
  * @param outputChannels Number of output filter channels.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Encrypted convolution output.
  */
 Ctext  FHEONANNStandardController::he_convolution_optimized_with_multiple_channels(Ctext& encryptedInput, vector<vector<Ptext>>& kernelData, 
@@ -672,8 +654,7 @@ Ctext  FHEONANNStandardController::he_convolution_optimized_with_multiple_channe
     vector<Ctext> mainResults(outchanSize);
     vector<Ctext> convChannelSum(inputChannels);
     vector<Ctext> kernelSum(kernelSq);
-    // Process output channels in groups of inputChannels: inside a group, output i goes to -(i * inputSize), placed from
-    // the last output with the single rotation key -inputSize
+    // process output channels in groups of inputChannels, with the single rotation key -inputSize
     for (int outCount = 0; outCount < outchanSize; outCount++) {
         Ctext groupPlaced;
         for (int innerCount = inputChannels - 1; innerCount >= 0; innerCount--) {
@@ -720,7 +701,7 @@ Ctext  FHEONANNStandardController::he_convolution_optimized_with_multiple_channe
  * @param inputWidth Dimensions of the input channels.
  * @param inputChannels Number of input channels.
  * @param outputChannels Number of output filter channels.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Encrypted convolution output.
  */
 Ctext FHEONANNStandardController::he_shortcut_convolution(Ctext& encryptedInput,  vector<Ptext>& kernelData, Ptext& biasInput,  
@@ -776,7 +757,7 @@ Ctext FHEONANNStandardController::he_shortcut_convolution(Ctext& encryptedInput,
  * @param inputWidth Input dimension.
  * @param inputChannels Input channels count.
  * @param outputChannels Output channels count.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Vector containing [convolution_output, shortcut_output].
  */
 vector<Ctext>  FHEONANNStandardController::he_convolution_and_shortcut_optimized( const Ctext& encryptedInput, const vector<vector<Ptext>>& kernelData, 
@@ -877,7 +858,7 @@ vector<Ctext>  FHEONANNStandardController::he_convolution_and_shortcut_optimized
  * @param inputWidth Input dimension.
  * @param inputChannels Input channels count.
  * @param outputChannels Output channels count.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Vector containing [convolution_output, shortcut_output].
  */
 vector<Ctext>  FHEONANNStandardController::he_convolution_and_shortcut_optimized_with_multiple_channels( const Ctext& encryptedInput, const vector<vector<Ptext>>& kernelData, 
@@ -930,8 +911,7 @@ vector<Ctext>  FHEONANNStandardController::he_convolution_and_shortcut_optimized
     vector<Ctext> convChannelSum(inputChannels), shortcutChannelSum(inputChannels);
     vector<Ctext> kernelSum(kernelSq);
 
-    // Process output channels in groups of inputChannels: inside a group, output i goes to -(i * inputSize), placed from
-    // the last output with the single rotation key -inputSize
+    // process output channels in groups of inputChannels, with the single rotation key -inputSize
     for (int outCount = 0; outCount < outchanSize; outCount++) {
         Ctext mainPlaced, shortcutPlaced;
         for (int innerCount = inputChannels - 1; innerCount >= 0; innerCount--) {
@@ -993,7 +973,7 @@ vector<Ctext>  FHEONANNStandardController::he_convolution_and_shortcut_optimized
  * @param inputChannels Number of channels.
  * @param kernelWidth Dimension of pooling window.
  * @param stride Pooling stride.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Average-pooled encrypted output.
  */
 Ctext FHEONANNStandardController::he_avgpool(Ctext encryptedInput,  int inputWidth, int inputChannels, int kernelWidth, int stride, const FHEONLayout& layout){
@@ -1034,8 +1014,7 @@ Ctext FHEONANNStandardController::he_avgpool(Ctext encryptedInput,  int inputWid
     auto masked_cipher =  context->MakeCKKSPackedPlaintext(masked_data, 1, encode_level);
     sum_cipher = context->EvalMult(sum_cipher, masked_cipher);
 
-    /*** STEP 4: Extract the values needed in the ciphertext; channel i goes to -(i * outputSize), placed from the last
-     *** channel with the single rotation key -outputSize */
+    /** STEP 4: Extract the values needed in the ciphertext */
     channel_ciphers.push_back(downsample(sum_cipher, inputWidth,  stride));
     for(int i = 1; i<inputChannels; i++){
         sum_cipher = context->EvalRotate(sum_cipher, inputSize);
@@ -1060,7 +1039,7 @@ Ctext FHEONANNStandardController::he_avgpool(Ctext encryptedInput,  int inputWid
  * @param kernelWidth Pooling kernel size.
  * @param stride Pooling stride.
  * @param padding Pooling padding.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Average-pooled encrypted output.
  */
 Ctext FHEONANNStandardController::he_avgpool_advanced(Ctext encryptedInput, int inputWidth, int outputChannels, 
@@ -1129,7 +1108,7 @@ Ctext FHEONANNStandardController::he_avgpool_advanced(Ctext encryptedInput, int 
  * @param inputChannels Input channels.
  * @param kernelWidth pooling kernel size.
  * @param stride pooling stride.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Average-pooled encrypted output.
  */
 Ctext FHEONANNStandardController::he_avgpool_optimzed(Ctext& encryptedInput,  int inputWidth, int inputChannels, int kernelWidth, int stride, const FHEONLayout& layout){
@@ -1167,8 +1146,7 @@ Ctext FHEONANNStandardController::he_avgpool_optimzed(Ctext& encryptedInput,  in
         return context->EvalMerge(channel_ciphers);
     }
 
-    /*** STEP 4: Extract the values needed in the ciphertext; channel i goes to -(i * outputSize), placed from the last
-     *** channel with the single rotation key -outputSize */
+    /** STEP 4: Extract the values needed in the ciphertext */
     channel_ciphers.push_back(downsample(sum_cipher, inputWidth,  stride));
     for(int i = 1; i<inputChannels; i++){
         sum_cipher = context->EvalRotate(sum_cipher, inputSize);
@@ -1183,7 +1161,6 @@ Ctext FHEONANNStandardController::he_avgpool_optimzed(Ctext& encryptedInput,  in
     return finalResult;
 }
 
-
 /**
  * @brief Optimized average pooling supporting multiple channels.
  *
@@ -1192,7 +1169,7 @@ Ctext FHEONANNStandardController::he_avgpool_optimzed(Ctext& encryptedInput,  in
  * @param inputChannels Input channels.
  * @param kernelWidth pooling kernel size.
  * @param stride pooling stride.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Average-pooled encrypted output.
  */
 Ctext FHEONANNStandardController::he_avgpool_optimzed_with_multiple_channels(Ctext& encryptedInput,  int inputWidth, int inputChannels, int kernelWidth, int stride, const FHEONLayout& layout){
@@ -1257,7 +1234,7 @@ Ctext FHEONANNStandardController::he_sum_two_ciphertexts(Ctext& firstInput, Ctex
  * @param outputChannels Output channels.
  * @param kernelWidth Pooling window dimension.
  * @param rotatePositions Rotation positions.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Encrypted global pooled output.
  */
 Ctext FHEONANNStandardController::he_globalavgpool(Ctext& encryptedInput,  int inputWidth, 
@@ -1287,8 +1264,7 @@ Ctext FHEONANNStandardController::he_globalavgpool(Ctext& encryptedInput,  int i
         result_ciphers.push_back(context->EvalSum(encryptedInput, width_sq));
         j+=1;
 
-        /** check whether is equal to imgcols, merge them and rotate by imgCols. 
-        * If i is equal to the outputSize, merge and rotate by imgCols */
+        /** check whether is equal to imgcols, merge them and rotate by imgCols. */
         if(j == rotatePositions || i == (outputChannels-1)){
             channel_ciphers.push_back(context->EvalMerge(result_ciphers));
             result_ciphers.clear();
@@ -1317,7 +1293,7 @@ Ctext FHEONANNStandardController::he_globalavgpool(Ctext& encryptedInput,  int i
  * @param inputSize Size of input dimension.
  * @param outputSize Size of output dimension.
  * @param rotatePositions Rotation positions.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Encrypted output of linear layer.
  */
 Ctext FHEONANNStandardController::he_linear(Ctext& encryptedInput, vector<Ptext>& weightMatrix, Ptext& biasInput, 
@@ -1330,8 +1306,7 @@ Ctext FHEONANNStandardController::he_linear(Ctext& encryptedInput, vector<Ptext>
         cout << "There is an error: ouputsize cannot be larger than weightedMatrix" << endl;
         return encryptedInput;
     }
-    /* calculate the results of weights * encrypted vector + bais. 
-    Shit the results by number of elements in inputsize*iteration value */
+    /** calculate the results of weights * encrypted vector + bais. */
     vector<Ctext> result_matrix;
     vector<Ctext> inner_matrix;
     int j = 0;
@@ -1366,7 +1341,7 @@ Ctext FHEONANNStandardController::he_linear(Ctext& encryptedInput, vector<Ptext>
  * @param biasInput Bias plaintext.
  * @param inputSize Size of input.
  * @param outputSize Size of output.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return Encrypted output of linear layer.
  */
 Ctext FHEONANNStandardController::he_linear_optimized(Ctext& encryptedInput, vector<Ptext>& weightMatrix, 
@@ -1379,8 +1354,7 @@ Ctext FHEONANNStandardController::he_linear_optimized(Ctext& encryptedInput, vec
         cout << "There is an error: ouputsize cannot be larger than weightedMatrix" << endl;
         return encryptedInput;
     }
-    /* calculate the results of weights * encrypted vector + bais. 
-    Shit the results by number of elements in inputsize*iteration value */
+    /** calculate the results of weights * encrypted vector + bais. */
     vector<Ctext> inner_matrix;
     for(int i = 0; i < outputSize; i++){
         inner_matrix.push_back(context->EvalSum(context->EvalMult(encryptedInput, weightMatrix[i]), inputSize));
@@ -1397,7 +1371,7 @@ Ctext FHEONANNStandardController::he_linear_optimized(Ctext& encryptedInput, vec
  * @param scaleValue Scaling factor.
  * @param vectorSize Number of elements in the vector.
  * @param polyDegree Degree of approximating polynomial.
- * @param normalizedOutput If true, returns ReLU(x / scaleValue) within [0, 1] (the next layer multiplies its weights by the scale); otherwise ReLU(x) itself, evaluated as scaleValue * ReLU(x / scaleValue).
+ * @param normalizedOutput If true, returns ReLU within [0, 1]
  * @return Activated ciphertext.
  */
 Ctext FHEONANNStandardController::he_relu(Ctext& encryptedInput, double scaleValue,  int vectorSize, int polyDegree, bool normalizedOutput) {
@@ -1473,7 +1447,6 @@ Ctext  FHEONANNStandardController::basic_striding(Ctext in_cipher, int inputWidt
     }
     return context->EvalAddMany(chan_vec);
 }
-
 
 // Apply convolution with batch channel processing
 /**
@@ -1851,7 +1824,6 @@ Ptext FHEONANNStandardController::generate_channel_mask_with_zeros(int channel, 
     return context->MakeCKKSPackedPlaintext(mask, 1.0, level);
 }
 
-
 /****************************************************************************************************************
  * Shared interface (same declarations in FHEONANNDiagonalController)
  ****************************************************************************************************************/
@@ -1862,7 +1834,7 @@ Ptext FHEONANNStandardController::generate_channel_mask_with_zeros(int channel, 
  * @param encryptedInput Input ciphertext of the convolution.
  * @param inputWidth Spatial width of one input channel (unused here).
  * @param stride Stride of the convolution (unused here).
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @return The level of the input ciphertext, as the standard models encode their kernels.
  */
 int FHEONANNStandardController::convolution_kernel_level(const Ctext& encryptedInput, int inputWidth, int stride, const FHEONLayout& layout){
@@ -1870,7 +1842,7 @@ int FHEONANNStandardController::convolution_kernel_level(const Ctext& encryptedI
 }
 
 /**
- * @brief Encode a 3x3 kernel for he_convolution_optimized (stride 1) or he_convolution_and_shortcut_optimized (stride 2).
+ * @brief Encode a 3x3 kernel for he_convolution_optimized or he_convolution_and_shortcut_optimized.
  *
  * @param heController Controller holding the encoders.
  * @param kernelData Weights [outputChannels][inputChannels][3][3].
@@ -1878,8 +1850,8 @@ int FHEONANNStandardController::convolution_kernel_level(const Ctext& encryptedI
  * @param numSlots Slot count of the input ciphertext (unused here).
  * @param encodeLevel Encoding level.
  * @param stride Stride of the convolution (unused here: both use the input width).
- * @param layout Optional layout arguments (FHEONLayout): only weightScale is used, multiplied into the weights (e.g. a factor a preceding pooling expects in the next layer); the other fields are for FHEONANNDiagonalController.
- * @param padding Zero padding of the convolution: > 0 ("same", he_convolution_optimized) uses the masked encoding (encode_kernel_optimized), 0 ("valid", he_convolution) the plain one.
+ * @param layout Optional layout arguments: only weightScale is used, multiplied into the weights
+ * @param padding Zero padding of the convolution: > 0 uses the masked encoding, 0 the plain one.
  * @return One set of 9 plaintexts per output channel.
  */
 vector<vector<Ptext>> FHEONANNStandardController::encode_convolution_kernel(FHEONHEController& heController, vector<vector<vector<vector<double>>>>& kernelData,
@@ -1905,7 +1877,8 @@ double FHEONANNStandardController::avgpool_weight_scale(int kernelWidth){
 
 /**
  * @brief Encode a convolution bias, one value per output channel block of outputWidth^2 slots.
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ *
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @param heController Controller holding the encoders.
  * @param biasData One bias per output channel.
  * @param outputWidth Output width: every bias fills outputWidth^2 slots.
@@ -1917,8 +1890,9 @@ Ptext FHEONANNStandardController::encode_convolution_bias(FHEONHEController& heC
 }
 
 /**
- * @brief Encode the 1x1 shortcut kernel of he_convolution_and_shortcut_optimized (one plaintext per output channel).
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ * @brief Encode the 1x1 shortcut kernel of he_convolution_and_shortcut_optimized.
+ *
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @param heController Controller holding the encoders.
  * @param kernelData 1x1 weights [output channel][input channel].
  * @param inputWidth Input width: every weight fills inputWidth^2 slots.
@@ -1935,7 +1909,8 @@ vector<Ptext> FHEONANNStandardController::encode_shortcut_kernel(FHEONHEControll
 
 /**
  * @brief Encode the weights of he_linear_optimized (one plaintext per output).
- * @param layout Optional layout arguments (FHEONLayout): only weightScale is used, multiplied into the weights (e.g. a factor a preceding pooling expects in the next layer); the other fields are for FHEONANNDiagonalController.
+ *
+ * @param layout Optional layout arguments: only weightScale is used, multiplied into the weights
  * @param heController Controller holding the encoders.
  * @param weightData Weights [output][input].
  * @param numSlots Slot count of the input ciphertext (unused by the standard encoding, kept for the shared interface).
@@ -1952,7 +1927,8 @@ vector<Ptext> FHEONANNStandardController::encode_linear_weights(FHEONHEControlle
 
 /**
  * @brief Encode the bias of he_linear_optimized (output k in slot k).
- * @param layout Optional diagonal-layout arguments (FHEONLayout); unused by the standard controller, which only keeps the interface shared with FHEONANNDiagonalController.
+ *
+ * @param layout Optional diagonal-layout arguments (FHEONLayout)
  * @param heController Controller holding the encoders.
  * @param biasData One bias per output.
  * @param numSlots Slot count of the input ciphertext (unused by the standard encoding, kept for the shared interface).

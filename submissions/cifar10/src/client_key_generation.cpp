@@ -31,9 +31,7 @@ static FHEONHEController::HEConfig resnet20_he_config(const string &keysFolder) 
     FHEONHEController::HEConfig heinitConfig;
     heinitConfig.ringDim = 15;
     heinitConfig.numSlots = 14;
-    /** the parameters of the previous ResNet-20 submission: 11 levels after the bootstrapping (a ReLU of degree 119 and a
-     *  convolution need reluLevels + 2 = 10) and the level budget {3, 3}, whose shallower bootstrapping keeps log QP
-     *  within ring dimension 2^16 at 128 bits */
+    /** 11 levels after each bootstrapping and the level budget {3, 3}, which fits ring 2^16 at 128 bits */
     heinitConfig.mlevelBootstrap = 11;
     heinitConfig.dcrtBits = 48;
     heinitConfig.firstMod = 52;
@@ -42,8 +40,7 @@ static FHEONHEController::HEConfig resnet20_he_config(const string &keysFolder) 
     heinitConfig.securityLevel = resnet20SecurityLevel;
     heinitConfig.serialize = true;
     heinitConfig.keysFolder = keysFolder;
-    /** no keys with the context: the stage key files hold exactly the bootstrapping and rotation keys of their layers
-     *  (the diagonal primitives never call EvalSum) */
+    /** no keys with the context: the stage key files hold exactly the bootstrapping and rotation keys of their layers */
     heinitConfig.contextBootstrapKeys = false;
     heinitConfig.contextSumKeys = false;
     return heinitConfig;
@@ -83,8 +80,7 @@ int main(int argc, char *argv[]) {
     fs::create_directories(prms.pubkeydir());
     fs::create_directories(prms.seckeydir());
 
-    // Step 1: CryptoContext, key pair and relinearization key of ResNet20Diagonal, serialized to the public key
-    // directory (crypto-context.bin, public-key.bin, mult-keys.bin, sum-keys.bin and the parameters of the context)
+    // Step 1: context, key pair and relinearization key, serialized to the public key directory
     CryptoContext<DCRTPoly> context;
     FHEONHEController fheonHEController(context);
     fheonHEController.generate_context(resnet20_he_config(prms.pubkeydir().string()));
@@ -92,8 +88,7 @@ int main(int argc, char *argv[]) {
     context = fheonHEController.getContext();
     ANNController fheonANNController(context);
 
-    // Step 2: one key file per stage, generated one after the other: the bootstrapping keys for the slot count of the
-    // stage and the rotations of its layers. The server loads one stage at a time
+    // Step 2: one key file per stage: its bootstrapping keys and the rotations of its layers
     vector<int> stageSlots = resnet20_stage_slots();
     for (int stage = 0; stage < numStages; stage++) {
         vector<int> rotationKeys = resnet20_stage_rotation_keys(fheonANNController, stage);

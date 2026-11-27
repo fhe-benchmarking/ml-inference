@@ -25,11 +25,9 @@
 ********************************************************************************************************************/
 
 /**
- * @file Utils.h
  * @brief Plain secure utility functions used as general helpers throughout the project.
  *
- * This file defines various helper functions for secure computations and 
- * homomorphic operations, providing reusable utilities across the project.
+ * @file Utils.h
  */
 
 #ifndef FHEON_UTILS_H
@@ -66,9 +64,7 @@ inline std::chrono::time_point<std::chrono::steady_clock, std::chrono::nanosecon
 inline std::chrono::time_point<std::chrono::steady_clock, std::chrono::nanoseconds> program_start_time;
 inline int operation_count = 0;
 inline bool measure_peak_memory = true;
-/** largest number of worker threads of the multithreaded primitives: the system threads by default, set with --threads (0 also uses
- *  hardware_concurrency()). OpenFHE already parallelizes every operation with OpenMP, and each worker thread holds its own
- *  ciphertexts and bootstrapping temporaries, so fewer workers trade little speed for much less memory. */
+/** largest number of worker threads of the multithreaded primitives: the system threads by default */
 inline int max_threads = std::max(1, (int)std::thread::hardware_concurrency());
 
 /** number of worker threads for totalWork independent tasks: at most max_threads (hardware_concurrency() when 0) */
@@ -78,20 +74,16 @@ static inline int worker_threads(int totalWork) {
 }
 inline std::string last_printed_peak_memory = "";
 
-/** true inside a worker of run_parallel_for: a nested parallel loop runs in its calling thread instead of starting
- *  threads of its own (OpenFHE already uses OpenMP inside every operation) */
+/** true inside a worker of run_parallel_for: nested loops run in the calling thread */
 inline thread_local bool in_parallel_region = false;
 
-/** OpenMP threads of the OpenFHE operations run by one of numWorkers worker threads: the hardware threads are shared
- *  among the workers (OpenFHE parallelizes every operation with OpenMP, a team per worker would oversubscribe the
- *  cores); the calling thread keeps the default OpenMP setting */
+/** OpenMP threads per worker: the hardware threads are shared among the workers */
 static inline void use_worker_openmp_share(int numWorkers) {
     int hardware = static_cast<int>(std::thread::hardware_concurrency());
     omp_set_num_threads(std::max(1, hardware / std::max(1, numWorkers)));
 }
 
-/** number of workers for totalWork tasks under maxThreads: 1 runs in the calling thread, 0 uses worker_threads()
- *  (--threads or all hardware threads), a larger value caps worker_threads() */
+/** number of workers for totalWork tasks under maxThreads: 1 runs in the calling thread */
 static inline int parallel_worker_count(int totalWork, int maxThreads) {
     if (totalWork <= 1 || maxThreads == 1 || in_parallel_region) return 1;
     int numThreads = worker_threads(totalWork);
@@ -99,11 +91,7 @@ static inline int parallel_worker_count(int totalWork, int maxThreads) {
 }
 
 /**
- * @brief Split [0, totalWork) into contiguous blocks and run worker(start, end) on each block in its own thread.
- *
- * With one worker (maxThreads == 1, a single task, or a call from inside another parallel loop) worker(0, totalWork)
- * runs in the calling thread, so a sequential controller executes exactly its original loop. An exception thrown in a
- * worker is rethrown in the caller once all workers have joined.
+ * @brief Split [0, totalWork) into contiguous blocks and run worker on each block in its own thread.
  */
 template <typename Func>
 static inline void run_parallel_for(int totalWork, Func worker, int maxThreads = 0) {
@@ -137,8 +125,7 @@ static inline void run_parallel_for(int totalWork, Func worker, int maxThreads =
 }
 
 /**
- * @brief Ordered fold with parallel terms: compute(i) for the indices of order, in blocks of one result per worker,
- * then consume(i, result) for every index in the order of order.
+ * @brief Ordered fold with parallel terms.
  *
  * For folds that depend on the order (Horner placements, merges): the independent terms are computed in parallel while
  * at most one block of results is held. With one worker it is the plain loop compute-then-consume per index.
@@ -163,8 +150,7 @@ static inline void run_parallel_ordered(const std::vector<int>& order, Compute c
 }
 
 /**
- * @brief Pipeline over a sequential chain: produce(i) in the order of order (e.g. the next rotation of a running
- * ciphertext), compute(i, input) for a block of indices in parallel, then consume(i, result) in order.
+ * @brief Pipeline over a sequential chain.
  *
  * Holds at most one block of inputs and results; with one worker it is the plain loop produce-compute-consume.
  */
@@ -193,12 +179,7 @@ static inline void run_parallel_pipeline(const std::vector<int>& order, Produce 
 }
 
 /**
- * @brief Streaming ordered fold: worker threads compute(i) for the indices of order, taken in that order from a shared
- * counter, while the calling thread runs consume(i, result) in the order of order as soon as each result is ready.
- *
- * There is no barrier between blocks: a fold that must keep its order (a Horner placement with a single rotation key,
- * merges) overlaps with the parallel computation of its terms. With one worker it is the plain loop compute-then-consume
- * per index. An exception in compute or consume stops the workers and is rethrown in the caller.
+ * @brief Streaming ordered fold over worker threads.
  */
 template <typename T, typename Compute, typename Consume>
 static inline void run_parallel_stream(const std::vector<int>& order, Compute compute, Consume consume, int maxThreads = 0) {
@@ -275,7 +256,6 @@ static inline std::vector<int> ascending_indices(int n) {
 }
 
 
-
 /**
  * @brief Peak resident memory of the process so far, formatted in GB.
  *
@@ -291,7 +271,7 @@ static inline std::string peakMemoryString() {
 }
 
 /**
- * @brief Print the peak memory next to the total timings. Does nothing when --peak-memory is false.
+ * @brief Print the peak memory next to the total timings.
  */
 static inline void printPeakMemory() {
     if (!measure_peak_memory) return;
@@ -336,7 +316,6 @@ static inline void printTiming(const std::string &prefix, const std::string &op_
         std::cout << ss.str() << std::endl;
     }
 }
-
 
 static inline void measureTiming(const std::string &prefix, const std::string &op_tag, std::chrono::time_point<std::chrono::steady_clock, std::chrono::nanoseconds> start_time) {
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_time);
@@ -475,10 +454,6 @@ namespace utils {
 
     /**
      * @brief Compare a predicted class with the ground-truth label of the current image.
-     *
-     * Predictions are expected in dataset order starting at index_value, one call per image,
-     * which is how the models loop. Prints whether the prediction is correct and updates the
-     * counters used by printAccuracy. Does nothing more than count when no label is available.
      *
      * @param predicted Predicted class index.
      */

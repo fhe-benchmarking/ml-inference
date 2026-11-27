@@ -31,18 +31,6 @@
 
 /**
  * @brief Diagonal ANN controller: the ANN layers evaluated over channel diagonals (FHEON-D).
- *
- * It offers only the optimized primitives, with the names and arguments they have in FHEONANNStandardController
- * (the standard controller keeps every primitive and declares these exactly the same way), so a model written with
- * them switches implementation by changing only the controller type:
- *   he_convolution:  3x3 "same" convolution over channel diagonals (padding 1), or "valid" kernelWidth x kernelWidth
- *                    convolution on a strided layout (padding 0, see FHEONLayout)
- *   he_convolution_and_shortcut_optimized: stride-2 3x3 convolution and 1x1 shortcut, outputs with half the slots
- *   he_avgpool:      2x2 pooling, compacted onto layout.outputSlots slots, or left in place on a strided layout
- *                    (layout.rowStride set); it returns window sums, avgpool_weight_scale() is the factor for the next weights
- *   he_globalavgpool: channel averages gathered into the first slots
- *   he_linear:       diagonals with baby-step giant-step rotations, inputs anywhere (layout.inputPositions)
- *   he_relu:         scalar scaling, optionally normalized output
  */
 class FHEONANNDiagonalController : protected FHEONANNStandardController {
 

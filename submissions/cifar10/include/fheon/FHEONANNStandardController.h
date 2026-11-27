@@ -42,11 +42,7 @@ using namespace std;
 using namespace utils;
 using namespace utilsdata;
 
-
-/**
- * Optional arguments of the shared ANN interface that only the diagonal primitives use (the standard controller
- * ignores them). Default values mean "derive from the other arguments".
- */
+/** Optional arguments of the shared ANN interface that only the diagonal primitives use. */
 struct FHEONLayout {
     int rowStride = 0;                    /**< strided ("valid") layout: slots between two rows; 0 = compact diagonal layout */
     int colStride = 1;                    /**< strided layout: slots between two columns */
@@ -61,10 +57,7 @@ struct FHEONLayout {
 };
 
 /**
- * @brief Standard ANN controller: the ANN layers (convolution, average pooling, linear, ReLU) as originally
- * defined in FHEON. FHEONANNDiagonalController offers the same interface with the diagonal primitives,
- * so a model written against the shared interface (the primitives below and the encode_* /
- * convolution_kernel_level helpers) switches implementation by changing only the controller type.
+ * @brief Standard ANN controller: the ANN layers as originally defined in FHEON.
  */
 class FHEONANNStandardController{
 
@@ -81,12 +74,7 @@ public:
         num_slots = 1<< numSlots;
     }
    
-    /****************************************************************************************************************
-     * Shared interface: FHEONANNStandardController and FHEONANNDiagonalController declare exactly these primitives,
-     * so a model switches implementation by changing only the controller type. The trailing FHEONLayout carries what
-     * only the diagonal primitives need (strided layouts, slot counts, fused pooling); the standard controller
-     * ignores it. Weights are encoded with the encode_* methods of the same controller.
-     ****************************************************************************************************************/
+    /** Shared interface of the standard and diagonal controllers */
     vector<int> generate_convolution_rotation_positions(int inputWidth, int inputChannels, int outputChannels,
                                                     int kernelWidth, int padding, int stride, const FHEONLayout& layout = FHEONLayout());
     vector<int> generate_linear_rotation_positions(int maxFCLayeroutputs, int rotationPosition, const FHEONLayout& layout = FHEONLayout());
@@ -118,9 +106,7 @@ public:
                             const vector<Ptext>& shortcutKernelData, Ptext& biasInput, Ptext& shortcutBiasInput,
                             int inputWidth,  int inputChannels, int outputChannels, const FHEONLayout& layout = FHEONLayout());
 
-    /** the same convolutions with the weights of one output channel produced on demand (kernelAt(outCh): its 9 kernel
-     *  plaintexts, shortcutAt(outCh): its shortcut plaintext): only the plaintexts of the output channel being computed
-     *  are kept in memory instead of those of the whole layer */
+    /** the same convolutions with the plaintexts of one output channel produced on demand */
     using KernelSource = std::function<vector<Ptext>(int)>;
     using ShortcutSource = std::function<Ptext(int)>;
     Ctext he_convolution_optimized(Ctext& encryptedInput, const KernelSource& kernelAt, Ptext& biasInput,

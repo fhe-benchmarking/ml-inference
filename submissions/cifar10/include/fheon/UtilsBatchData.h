@@ -24,12 +24,9 @@
 ********************************************************************************************************************/
 
 /**
- * @file UtilsBatchData.h
  * @brief Manage weights and baises for batch neural networks
  *
- * This file provides functions to handle data preparation tasks, including
- * generating random datasets, reading data from files for different datasets, and organizing it for use
- * in HE-friendly neural networks.
+ * @file UtilsBatchData.h
  */
 
 #ifndef FHEON_DATABATCHUTILS_H
@@ -52,11 +49,7 @@ using namespace lbcrypto;
 
 namespace utilsbatchdata {
 
-    /*********************************************************************************************************************
-     * Batches of any size: a batch program evaluates exactly the images it is given (--index-value, --test-size, or a
-     * packed selection of any images). They are split into batches of the program's batch size; the last batch is
-     * completed with blank (zero) images, which are evaluated but never reported.
-     *********************************************************************************************************************/
+    /** Batches of any size: a batch program evaluates exactly the images it is given. */
 
     /** number of batches of batchSize images needed for numImages images */
     static inline int num_batches(int numImages, int batchSize) {
@@ -64,7 +57,7 @@ namespace utilsbatchdata {
     }
 
     /**
-     * @brief The batchSize images of a batch: images first, first + 1, ... of imagesData, blank from endImage on.
+     * @brief The batchSize images of a batch: images first, first + 1, ...
      *
      * @param imagesData Images read from the dataset (at least endImage of them).
      * @param first Index in imagesData of the first image of the batch.
@@ -85,11 +78,6 @@ namespace utilsbatchdata {
 
     /**
      * @brief Report the predictions of the real images of a batch.
-     *
-     * For i < numImages, the label of image firstIndex + i (dataset index, from 0) is the argmax of logitAt(i, k),
-     * k < numClasses. Prints the lines of read_batch_inferenced_label ("Batch <index> -> Predicted Label: ..." and the
-     * logits at verbose level 2), records the accuracy against the true labels and appends the labels to
-     * predictions_file. Blank padding images are never passed here.
      *
      * @return The predicted labels.
      */
@@ -174,18 +162,11 @@ namespace utilsbatchdata {
     /**
      * @brief Load and replicate bias values for batched processing.
      *
-     * Reads the first row of a CSV file as bias values and repeats each bias 
-     * across all input positions for each batch. The final shape is 
-     * [outputChannel][batch * inputSize], ready to be used in batched FHE operations.
-     *
-     * @param fileName       Path to the CSV file containing bias values.
+     * @param fileName Path to the CSV file containing bias values.
      * @param outputChannels Number of output channels.
-     * @param batchSize      Number of batches.
-     * @param inputSize      Number of input positions per batch (input channels * feature map size).
-     *
-     * @return std::vector<std::vector<double>> 
-     *         2D vector of shape [outputChannel][batchSize * inputSize].
-     *
+     * @param batchSize Number of batches.
+     * @param inputSize Number of input positions per batch (input channels * feature map size).
+     * @return std::vector<std::vector<double>> 2D vector of shape [outputChannel][batchSize * inputSize].
      * @throws std::runtime_error if the CSV is empty or does not contain enough bias values.
      */
     static inline vector<vector<double>> load_batch_bias(const string& fileName, int outputChannels,
@@ -219,26 +200,14 @@ namespace utilsbatchdata {
     /**
      * @brief Load and reshape convolution kernel weights from a CSV file for batched processing.
      *
-     * This function reads kernel weights from a CSV file and organizes them into a 5D vector
-     * suitable for homomorphic batched convolution operations. The weights are organized
-     * as [outputChannel][inputChannel][batch][rows][cols]. For each output channel and input
-     * channel, the kernel values are repeated across the batch dimension.
-     *
-     * @param fileName       Path to the CSV file containing the kernel weights. The CSV should
-     *                       contain all weights flattened in row-major order.
+     * @param fileName Path to the CSV file containing the kernel weights.
      * @param outputChannels Number of output channels (kernels).
-     * @param inputChannels  Number of input channels.
-     * @param batchSize      Number of batches; each input channel kernel is repeated this many times.
-     * @param rowsWidth      Number of rows in each kernel.
-     * @param imgCols        Number of columns in each kernel.
-     *
-     * @return std::vector<std::vector<std::vector<std::vector<std::vector<double>>>>> 
-     *         5D vector of weights with shape [outputChannel][inputChannel][batch][rows][cols].
-     *
-     * @note For each output channel, the function reads input channel weights from the CSV
-     *       exactly once and repeats them across the batch dimension. This layout ensures
-     *       compatibility with batched homomorphic convolution operations.
-     *
+     * @param inputChannels Number of input channels.
+     * @param batchSize Number of batches; each input channel kernel is repeated this many times.
+     * @param rowsWidth Number of rows in each kernel.
+     * @param imgCols Number of columns in each kernel.
+     * @return 5D vector of weights [outputChannel][inputChannel][batch][rows][cols]
+     * @note For each output channel, the function reads input channel weights from the CSV exactly once and repeats them across the batch dimension.
      * @throws std::runtime_error if the CSV does not contain enough weights to fill the requested shape.
      */
     static inline vector<vector<vector<vector<vector<double>>>>> load_batch_weights(const string& fileName, int outputChannels,
@@ -294,20 +263,14 @@ namespace utilsbatchdata {
         return reshapedData;
     }
 
-
     /**
      * @brief Load shortcut batch weights and expand them for batching.
      *
-     * Reads weights from a CSV file, then for each weight value corresponding to 
-     * [outputChannel][inputChannel], repeats it batchSize * inputSize times. 
-     * This produces a structure suitable for batched homomorphic operations.
-     *
-     * @param fileName       Path to the CSV file containing weights.
-     * @param batchSize      Number of batches.
+     * @param fileName Path to the CSV file containing weights.
+     * @param batchSize Number of batches.
      * @param outputChannels Number of output channels.
-     * @param inputChannels  Number of input channels.
-     * @param inputSize      Size of each input vector.
-     *
+     * @param inputChannels Number of input channels.
+     * @param inputSize Size of each input vector.
      * @return 3D vector of size [outputChannels][inputChannels][batchSize*inputSize].
      */
     static inline vector<vector<vector<double>>> load_shortcut_batch_weights(string fileName,  int batchSize,
@@ -340,22 +303,14 @@ namespace utilsbatchdata {
         return reshapedData;
     }
 
-
     /**
      * @brief Load and reshape fully connected layer weights for batched processing.
      *
-     * Reads a CSV file containing FC layer weights and organizes them into a 2D vector.
-     * Each output channel contains a single vector where each input channel weight 
-     * is repeated `batchSize` times consecutively.
-     *
-     * @param fileName       Path to the CSV file containing weights (flattened row-major).
+     * @param fileName Path to the CSV file containing weights (flattened row-major).
      * @param outputChannels Number of output neurons (output channels).
-     * @param batchSize      Number of batches; each input channel weight is repeated this many times.
-     * @param inputChannels  Number of input features (input channels).
-     *
-     * @return std::vector<std::vector<double>> 
-     *         2D vector of shape [outputChannel][inputChannel * batchSize].
-     *
+     * @param batchSize Number of batches; each input channel weight is repeated this many times.
+     * @param inputChannels Number of input features (input channels).
+     * @return std::vector<std::vector<double>> 2D vector of shape [outputChannel][inputChannel * batchSize].
      * @throws std::runtime_error if CSV is empty or does not contain enough weights.
      */
     static inline vector<vector<double>> load_batch_fc_weights(const string& fileName, int outputChannels,
@@ -394,19 +349,16 @@ namespace utilsbatchdata {
     return reshapedData;
 }
 
-
     /**
      * @brief Load and expand fully connected (FC) layer biases for batched inputs.
      *
      * Reads a CSV containing bias values (one per output channel), and expands each bias
      * across the batch dimension so it can be added after matrix multiplication.
      *
-     * @param fileName       Path to the CSV file containing bias values (1 row, outputChannels cols).
+     * @param fileName Path to the CSV file containing bias values (1 row, outputChannels cols).
      * @param outputChannels Number of output channels (neurons).
-     * @param batchSize      Number of inputs in the batch.
-     *
-     * @return Flattened vector<double> of size batchSize * outputChannels,
-     *         ordered as [batch0: all biases][batch1: all biases]...
+     * @param batchSize Number of inputs in the batch.
+     * @return Flattened vector<double> of size batchSize * outputChannels
      */
     static inline vector<double> load_batch_fc_bias(const string& fileName,
         int outputChannels, int batchSize) {
@@ -447,15 +399,10 @@ namespace utilsbatchdata {
     /**
      * @brief Reshape batched input data into channel-major format.
      *
-     * Converts input data from [batch][inputChannels * inputSize] format into
-     * [inputChannels][batchSize * inputSize], where each channel contains
-     * all batches concatenated.
-     *
-     * @param inputDatas     Input data shaped as [batchSize][inputChannels * inputSize].
-     * @param batchSize      Number of batches.
-     * @param inputChannels  Number of input channels.
-     * @param inputSize      Size of one input per channel (e.g., H*W).
-     *
+     * @param inputDatas Input data shaped as [batchSize][inputChannels * inputSize].
+     * @param batchSize Number of batches.
+     * @param inputChannels Number of input channels.
+     * @param inputSize Size of one input per channel (e.g., H*W).
      * @return Reshaped data as [inputChannels][batchSize * inputSize].
      */
     static inline vector<vector<double>> convert_inputData(const vector<vector<double>>& inputDatas, 
@@ -514,7 +461,6 @@ namespace utilsbatchdata {
         // Return vector of CPU IDs so threads can use it for affinity
         return std::vector<int>(std::begin(physical_cores), std::end(physical_cores));
     }
-
 
     // ---------------- reusable thread runner ----------------
     template<typename Func>

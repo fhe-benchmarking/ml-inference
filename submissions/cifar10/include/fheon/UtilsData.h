@@ -25,12 +25,9 @@
 ********************************************************************************************************************/
 
 /**
- * @file UtilsData.h
  * @brief Manage data generation, reading from files, and arranging for use in networks.
  *
- * This file provides functions to handle data preparation tasks, including
- * generating random datasets, reading data from files for different datasets, and organizing it for use
- * in HE-friendly neural networks.
+ * @file UtilsData.h
  */
 
 #ifndef FHEON_DATAUTILS_H
@@ -186,7 +183,6 @@ namespace utilsdata {
         cout << endl;
     }
 
-
     /**
      * @brief Generate a binary mask of ones followed by zeros.
      * 
@@ -254,7 +250,6 @@ namespace utilsdata {
         }
     }
 
-
     /**
      * @brief Generate a one-hot mask.
      * 
@@ -294,7 +289,6 @@ namespace utilsdata {
         if (x < 0) return 0; else return (1 / scale) * x;
     }
 
-
     static inline double factorial(int n) {
         if (n == 0 || n == 1) return 1;
         double result = 1.0;
@@ -303,7 +297,6 @@ namespace utilsdata {
         }
         return result;
     }
-
 
     /**
      * @brief Create an average pooling filter.
@@ -318,7 +311,6 @@ namespace utilsdata {
 
         return avgpoolFilter;
     }
- 
 
     /**
      * @brief Return the next power of 2 greater than or equal to n.
@@ -347,7 +339,6 @@ namespace utilsdata {
         return n;
     }
 
-
     static inline unsigned int localLog2(unsigned int n) {
         unsigned int logValue = 0;
         while (n >>= 1) {
@@ -357,30 +348,13 @@ namespace utilsdata {
     }
 
     /**
-     * @brief Tile a ciphertext's real data across its full slot capacity so
-     * that later EvalRotate/EvalFastRotation calls behave as true circular
-     * rotation over exactly `elementCount` slots, instead of leaking through
-     * the empty (zero) padding between `elementCount` and `totalSlots`.
+     * @brief Tile a ciphertext's data across all its slots, so rotations are circular over elementCount slots.
      *
-     * CKKS packs every ciphertext into a fixed `totalSlots`-wide ring shared
-     * by the whole network, but a given layer's real data
-     * (batchSize * width * width) is often smaller than that ring. Rotating
-     * such a ciphertext directly wraps through true zeros near the start/end
-     * of the real data instead of the intended circular neighbor (e.g. the
-     * last row of the last batch image), corrupting any tap whose offset
-     * would otherwise need that wraparound. Doubling the covered range
-     * (add a copy of itself rotated by -coverage, repeatedly) until it fills
-     * the ring fixes this: every slot in [0, elementCount) now correctly
-     * reads its circular neighbor for any rotation used by 3x3-kernel
-     * convolution taps. No-op (returns the input unchanged) when the ring is
-     * already exactly (or not evenly divisible into) `elementCount` slots.
-     *
-     * @param context      CryptoContext used for the rotation/addition ops.
-     * @param ciphertext   Ciphertext holding real data in its first elementCount slots.
+     * @param context CryptoContext used for the rotation/addition ops.
+     * @param ciphertext Ciphertext holding real data in its first elementCount slots.
      * @param elementCount Number of meaningful (real) slots, e.g. batchSize*width*width.
-     * @param totalSlots   Total slot capacity of the ciphertext's packing (num_slots).
-     * @return Ciphertext whose first elementCount slots are unchanged, with
-     *         elementCount-periodic copies filling the rest of totalSlots.
+     * @param totalSlots Total slot capacity of the ciphertext's packing (num_slots).
+     * @return Ciphertext whose first elementCount slots are unchanged
      */
     static inline Ctext replicate_across_ring(CryptoContext<DCRTPoly>& context, Ctext ciphertext, int elementCount, int totalSlots) {
         int reps = totalSlots / elementCount;
@@ -396,7 +370,6 @@ namespace utilsdata {
         }
         return tiled;
     }
-
 
     static inline double log2_approx(double x) {
         if (x <= 0.0) return 0.0;
@@ -419,7 +392,6 @@ namespace utilsdata {
 
         return k + log2_m;
     }
-
 
 
     static inline double ln_approx(double x) {
@@ -450,7 +422,6 @@ namespace utilsdata {
         return 6.0 * (x - 1.0) /
             (x + 1.0 + 4.0 * sqrt(x));
     }
-
 
     /**
      * @brief Load numeric data from a CSV file.
@@ -552,7 +523,6 @@ namespace utilsdata {
         raw_weights.clear();
         return reshapedData;
     }
-    
 
     /**
      * @brief Load and reshape fully connected layer weights.
@@ -588,7 +558,6 @@ namespace utilsdata {
     }
 
 
-
     /**
      * @brief Write text content to a file.
      *
@@ -601,7 +570,6 @@ namespace utilsdata {
         file << content.c_str();
         file.close();
     }
-
     
     /**
      * @brief Read the first line from a file.
@@ -652,18 +620,17 @@ namespace utilsdata {
         return rotation_positions;
     }
 
-
     /**
-     * @brief Mask of windows of ones separated by a zero, with leading and trailing zero padding, repeated over tiles.
+     * @brief Mask of windows of ones separated by a zero, with leading and trailing zero padding
      *
      * One tile: starting_padding zeros, then windows of window_length ones each followed by one zero, until
      * max_length - ending_padding slots, trimmed or zero-padded to max_length. The tile is repeated tile_count times.
      *
      * @param starting_padding Leading zeros of every tile.
-     * @param ending_padding   Slots left at the end of every tile (zeros).
-     * @param window_length    Ones per window.
-     * @param max_length       Slots of one tile.
-     * @param tile_count       Number of tiles (e.g. channels).
+     * @param ending_padding Slots left at the end of every tile (zeros).
+     * @param window_length Ones per window.
+     * @param max_length Slots of one tile.
+     * @param tile_count Number of tiles (e.g. channels).
      * @return Mask of tile_count * max_length values.
      */
     static inline vector<double> build_tile_mask(int starting_padding, int ending_padding, 

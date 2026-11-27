@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-
 #ifndef RESNET20_FHEON_H_
 #define RESNET20_FHEON_H_
 
@@ -25,15 +24,10 @@
 using namespace std;
 using namespace lbcrypto;
 
-/** ResNet-20 with the diagonal primitives of FHEON (FHEON's HEDiagonalSingleModels/ResNet20Diagonal): the architecture,
- *  the ReLU scales, the stages and their key files, the level of the input and the encrypted inference. The context and
- *  keys are generated in client_key_generation, the weights are read from the CSV files of the weights folder by
- *  server_encrypted_compute. */
+/** ResNet-20 with the diagonal primitives of FHEON (HEDiagonalSingleModels/ResNet20Diagonal) */
 using ANNController = ANNDiagonalController;
 
-/** false: 128-bit security (HEStd_128_classic), the benchmark setting.
- *  true: performance-efficient parameters (HEStd_NotSet, sparse secret), not a standard security level.
- *  Rebuild and rerun key generation after changing it: the client and the server must agree on it */
+/** false: 128-bit security (HEORG24_128), true: performance-efficient parameters */
 const bool performanceMode = false;
 /** security level of the CKKS context in bits (0 = performance efficient), see FHEONHEController::HEConfig */
 const int resnet20SecurityLevel = performanceMode ? 0 : 128;
@@ -46,7 +40,6 @@ inline void resnet20_init_fheon() {
     utils::verbose_level = fheonVerboseLevel;
     utils::program_start_time = std::chrono::steady_clock::now();
 }
-
 
 const int reluDegree = 119;
 /** levels of a ReLU: the Chebyshev evaluation (4 at degree 13, 5 at 27, 6 at 59, 7 at 119) and the scaling of its input */
@@ -69,16 +62,14 @@ FHEONLayout resnet20_stride2_layout(int inputWidth, int inputChannels);
 /** level the input is encrypted at: the circuit before the first bootstrapping (3 convolutions and 2 ReLUs) ends with 3 towers */
 int resnet20_input_level(const CryptoContext<DCRTPoly> &context);
 
-/** the plaintext weights of ResNet-20, as trained (the CSV files of the weights folder), by layer name
- *  ("layer0_conv1", "layer2_block1_conv1", "layer2_block1_shortcut", "layer_fc", ...) */
+/** the plaintext weights of ResNet-20, as trained, by layer name */
 struct ResNet20Weights {
     map<string, vector<vector<vector<vector<double>>>>> conv;
     map<string, vector<vector<double>>> linear;
     map<string, vector<double>> bias;
 };
 
-/** encrypted inference of one image, without decryption: the 10 logits in the first slots. Every stage has its own key
- *  file (its bootstrapping keys and the rotations of its layers): the model loads the keys of each stage before running it */
+/** encrypted inference of one image, without decryption: the 10 logits in the first slots. */
 Ctext resnet20_infer(FHEONHEController &fheonHEController, ANNController &fheonANNController, ResNet20Weights &weights,
                      const Ctext &encryptedImage);
 

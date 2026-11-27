@@ -29,9 +29,7 @@
 /** convolutions: 3x3, padding 1; stride 1 except the first convolution of a stride-2 block */
 const int convPadding = 1;
 
-/** 
- * every scale bounds |x| at its ReLU for every image (the Chebyshev approximation diverges outside [-scale, scale]). They are the largest
- *  pre-activations of the plaintext network over the CIFAR-10 training and test sets (60000 images), +5%, rounded up */
+/** fixed ReLU scales: largest pre-activations over the CIFAR-10 training and test sets, +5%, rounded up */
 static const vector<double> reluScales = {
     9,                                      // layer0
     19, 15,   11, 16,   7, 16,              // layer1 blocks 1-3 (relu1, relu2)
@@ -50,8 +48,7 @@ string resnet20_stage_key_file(int stage) {
     return "layer" + to_string(stage+1) + ".bin";
 }
 
-/** a bootstrapping is followed either by a ReLU and a convolution (reluLevels + 1 levels) or by a stride-2 block.
- *  When the two channel stages of the stride-2 downsampling do not fit in those levels, a single stage is used */
+/** a bootstrapping is followed either by a ReLU and a convolution or by a stride-2 block. */
 FHEONLayout resnet20_stride2_layout(int inputWidth, int inputChannels) {
     FHEONLayout layout;
     int twoStageLevels = static_cast<int>(log2(inputWidth/2)) + 1 + 2 + 1;
@@ -103,8 +100,7 @@ static vector<Ctext> double_shortcut_convolution_block(FHEONHEController &fheonH
                                                                    dataWidth, inputChannels, outputChannels, layout);
 }
 
-/** first part of a stride-2 block, with the keys of the stage it ends: bootstrapping, stride-2 convolution and shortcut.
- *  The two outputs have the slot count of the next stage */
+/** first part of a stride-2 block, with the keys of the stage it ends */
 static vector<Ctext> downsample_head(FHEONHEController &fheonHEController, ANNController &fheonANNController, ResNet20Weights &weights,
                                      const string &block, Ctext x, int dataWidth, int inputChannels, int outputChannels) {
     print_layer(block);
@@ -164,9 +160,7 @@ static void use_stage_keys(FHEONHEController &fheonHEController, int stage) {
     fheonHEController.prepare_bootstrapping(stageSlots[stage]);
 }
 
-/** the layers of a stage for one image. state is {input ciphertext} for stage 0; a stage that ends with a stride-2 block
- *  returns the convolution and shortcut outputs of that block (its first part runs with the keys of the stage it ends),
- *  the last stage returns {logits} */
+/** the layers of a stage for one image. */
 static void resnet20_stage(FHEONHEController &fheonHEController, ANNController &fheonANNController, ResNet20Weights &weights,
                     int stage, vector<Ctext> &state) {
     int dataWidth = imgCols >> stage;

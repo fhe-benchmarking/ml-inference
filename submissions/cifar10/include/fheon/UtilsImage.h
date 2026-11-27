@@ -25,11 +25,9 @@
 ********************************************************************************************************************/
 
 /**
- * @file UtilsImage.h
  * @brief Utilities for inputting images into HE-friendly neural networks.
  *
- * Provides functions for handling datasets such as CIFAR-10 and MNIST,
- * preparing them for use in homomorphic encryption-based neural networks.
+ * @file UtilsImage.h
  */
 
 #ifndef FHEON_IMAGESUTILS_H
@@ -60,8 +58,7 @@ namespace utilsimages {
             cerr << "Error opening CIFAR-10 file!" << endl;
             return {};
         }
-        /*** keep the ground-truth labels in memory for the accuracy: each record is its label
-         *   byte(s) followed by the image (CIFAR-100 has a coarse and a fine label, the fine one is kept) */
+        /** keep the ground-truth labels for the accuracy (each record starts with its label byte) */
         int label_bytes = (full_path.find("cifar-100") != string::npos || full_path.find("cifar100") != string::npos) ? 2 : 1;
         utils::image_labels.clear();
         utils::predictions_made = 0;
@@ -75,8 +72,7 @@ namespace utilsimages {
         }
         file.clear();
 
-        // read images: every record carries its own label byte(s) in front of the pixels,
-        // so each image is read from the start of its own record
+        // read images: every record carries its own label byte in front of the pixels
         size_t total_size = static_cast<size_t>(img_size) * num_images;
         vector<uint8_t> imagePixels(total_size);
         for (int i = 0; i < num_images; ++i) {
@@ -154,10 +150,6 @@ namespace utilsimages {
     /**
      * @brief Load a batch of individual CIFAR-10 .bin images starting from a given index.
      *
-     * Reads batchSize individual .bin files (e.g., 0000.bin, 0001.bin, ...) from the specified folder,
-     * starting from startIndex. Each file contains one image in channel-first order (C, H, W).
-     * If normalize is true, applies CIFAR-10 normalization; otherwise, returns raw values.
-     *
      * @param folderPath Path to the folder containing .bin files.
      * @param startIndex Starting index for file names (e.g., 0 for 000.bin).
      * @param batchSize Number of images to load.
@@ -204,8 +196,7 @@ namespace utilsimages {
             }
             file.close();
 
-            // The data is in channel-first order (C, H, W), but we need to convert to channel-last for consistency with read_images
-            // read_images returns [R,G,B] flattened, so rearrange
+            // convert the channel-first data to channel-last, as read_images returns it
             vector<double> redChannel(img_cols * img_cols);
             vector<double> greenChannel(img_cols * img_cols);
             vector<double> blueChannel(img_cols * img_cols);
@@ -281,8 +272,6 @@ namespace utilsimages {
     }
 
 
-
-
      /**
      * @brief Read MNIST images from a binary file into a 2D unsigned char array.
      *
@@ -317,8 +306,7 @@ namespace utilsimages {
 
             image_size = n_rows * n_cols;
 
-            /*** keep the ground-truth labels in memory for the accuracy: MNIST ships them in a
-             *   separate file next to the images (…-images-idx3-ubyte -> …-labels-idx1-ubyte) */
+            /** keep the ground-truth labels for the accuracy (MNIST keeps them in a separate file) */
             utils::image_labels.clear();
             utils::predictions_made = 0;
             utils::labelled_predictions = 0;
@@ -380,16 +368,10 @@ namespace utilsimages {
     /**
      * @brief Read and normalize multiple MNIST images into a single batched vector.
      *
-     * Takes raw unsigned char pixel data for multiple MNIST images, normalizes each 
-     * pixel value using the dataset's mean and standard deviation, and concatenates 
-     * all images into one flattened vector.
-     *
      * @param imageData Pointer to the raw pixel data (batchSize * imageSize bytes).
      * @param batchSize Number of images in the batch.
      * @param imageSize Number of pixels per image (e.g., 28*28 for MNIST).
-     *
-     * @return Flattened vector<double> of size batchSize * imageSize containing all 
-     *         normalized images in order: [batch0 image][batch1 image]...
+     * @return Flattened vector of the batchSize normalized images
      */
     static inline vector<double> read_multi_mnist_images(unsigned char* imageData, 
         int batchSize, int imageSize) {
@@ -412,13 +394,12 @@ namespace utilsimages {
         return batchedImages;
     }
 
-
     /**
      * @brief Display a single MNIST image in 28×28 format.
      *
      * @param imageData Pointer to raw image data (unsigned char array).
      * @param imageSize Number of pixels (28 × 28).
-     * @param pixelState If true, prints pixel intensity values. If false, prints ASCII visualization ("X" or ".").
+     * @param pixelState If true, prints pixel intensity values.
      */
     static inline void display_mnist_image( unsigned char* imageData, int imageSize, bool pixelState){
         int height = 28;
@@ -461,7 +442,6 @@ namespace utilsimages {
     }
 
 
-
    /**
      * @brief Clear image data from memory.
      *
@@ -474,8 +454,6 @@ namespace utilsimages {
         // the models call this once all the images are processed
         utils::printAccuracy();
     }
-
-
 
 
 }

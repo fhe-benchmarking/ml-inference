@@ -51,29 +51,13 @@ using namespace utilsimages;
 using Ptext = Plaintext;
 using Ctext = Ciphertext<DCRTPoly>;
 
-/**
- * Security level of the CKKS contexts, chosen when FHEON is compiled (cmake -DSECURITY_LEVEL=...):
- *   0   : performance efficient (HEStd_NotSet). The ring dimension and slots of the model's HEConfig are used as they
- *         are, with a sparse ternary secret. Not a standard security level.
- *   128 : HEORG24_128    192 : HEORG24_192    256 : HEORG24_256 (HomomorphicEncryption.org security guidelines)
- *         OpenFHE estimates log QP of the modulus chain the model asks for (scale, first modulus, depth, digits) and
- *         takes the smallest ring dimension the guidelines allow for that log QP (uniform ternary secret; the
- *         bootstrapping contexts use HYBRID_TERNARY, whose sparse key only serves the modulus raise). The
- *         ring dimension of the HEConfig is ignored; its slot count stays the batch size, unless HEConfig.fillSlots
- *         asks for every slot of that ring (num_slots = ringDim / 2, see slot_scale).
- */
+/** Security level of the CKKS contexts (cmake -DSECURITY_LEVEL): 0 performance efficient, 128, 192 or 256 */
 #ifndef FHEON_SECURITY_LEVEL
 #define FHEON_SECURITY_LEVEL 0
 #endif
 
 /**
  * @brief CKKS context, keys and encryption services of FHEON (OpenFHE).
- *
- * Context generation and loading (HEConfig, generate_context / load_context), rotation, sum and bootstrapping key
- * generation, serialization and loading (one key file per stage or model), encryption and decryption, plaintext encoders of
- * the layer weights for the standard, diagonal and batch layouts, single and batched bootstrapping (batch_bootstrap_function,
- * with set_bootstrap_precision for precise 2-iteration bootstrapping), and helpers that read predictions and scaling values
- * from decrypted results.
  */
 class FHEONHEController {
 
@@ -95,27 +79,12 @@ public:
         int numDigits;
         vector<uint32_t> levelBudget;
         bool serialize;
-        // string keysFolder = "/scratch/nnjungle/AllHEkeys/32threads/";
         string keysFolder = "../AllHEKeys/";
-        /** keys generated with the context. false leaves them to the per-layer key files: the bootstrapping keys of the
-         *  slot counts actually bootstrapped (generate_bootstrapping_and_rotation_keys) and the EvalSum rotations
-         *  (powers of two up to the summed size) */
         bool contextBootstrapKeys = true;   /** bootstrapping keys for numSlots, numSlots/2 and numSlots/4 */
         bool contextSumKeys = true;         /** EvalSum keys for the full batch */
         /** 0 (performance efficient), 128, 192 or 256 bits: see FHEON_SECURITY_LEVEL */
         int securityLevel = FHEON_SECURITY_LEVEL;
-        /** at a standard security level the ring OpenFHE picks usually holds more slots than numSlots (2^15 slots for a
-         *  2^14-slot model at 128 bits). true packs every slot of that ring: num_slots becomes ringDim / 2 and the model
-         *  scales its packing by slot_scale(numSlots) (more images per ciphertext, more channel groups, ...). false
-         *  keeps numSlots (sparse packing). No effect at the performance-efficient level, whose ring is 2 * numSlots */
         bool fillSlots = false;
-        /** ring optimization at a standard security level. OpenFHE takes the smallest ring dimension the standard allows
-         *  for log QP = log Q + log P of the chain; a chain a little too long for half that ring fits it with a
-         *  smaller scale (log Q = firstMod + depth * dcrtBits) or more key-switching digits (smaller P). With
-         *  minScaleBits > 0 the context tries every smaller ring, the largest scale down to minScaleBits (firstMod
-         *  keeps its distance to the scale) and the fewest digits up to maxDigits, and keeps the smallest ring
-         *  OpenFHE accepts. minScaleBits is the precision the model was validated with; 0 keeps dcrtBits. maxDigits
-         *  0 = numDigits + 3. No effect at the performance-efficient level */
         int minScaleBits = 0;
         int maxDigits = 0;
     };
@@ -125,30 +94,18 @@ public:
     int pLWE;
     int mult_depth = 10;
     int num_bootsraps = 0;
-    /** precision (bits) of the first iteration when bootstrapping with 2 iterations (EvalBootstrap's precision argument).
-     *  0 = OpenFHE's default, with which the second iteration brings nothing on ciphertexts at a deep level (measured at
-     *  ring 2^15, firstMod 50, scale 46: ~8e-3 error on values of magnitude 3 with 1 or 2 iterations; 3e-7 with 2
-     *  iterations and precision 15). Opt-in so the validated models keep their behaviour. */
     int bootstrap_precision = 0;
-    /** security level of the contexts this controller generates: 0 (performance efficient), 128, 192 or 256 */
     int security_level = FHEON_SECURITY_LEVEL;
-    /** HEConfig.fillSlots, minScaleBits and maxDigits of the context being generated */
     bool fill_slots = false;
     int min_scale_bits = 0;
     int max_digits = 0;
-    /** scale and key-switching digits of the generated context (the HEConfig values unless the ring optimization or
-     *  the digit search of a standard level changed them) */
     int scale_bits = 0;
     int num_digits = 0;
 
-    /** how many times more slots the context has than 2^baseSlotsLog2, the slot count a model is written for
-     *  (HEConfig.numSlots): 1 at the performance-efficient level or without fillSlots, 2, 4, ... when the ring of a
-     *  standard security level is filled. A model multiplies its packing (images per ciphertext, channel groups) by it */
     int slot_scale(int baseSlotsLog2) const {
         int base = 1 << baseSlotsLog2;
         return (num_slots > base) ? num_slots / base : 1;
     }
-    // string keys_folder = "/scratch/nnjungle/AllHEkeys/32threads/";
     string keys_folder = "../AllHEKeys/";
     string rotation_prefix = "rotation_keys_"; 
     string mult_prefix = "./mult_keys_";
@@ -188,18 +145,11 @@ public:
     static SecurityLevel to_openfhe_security_level(int bits);
     static string security_level_name(int bits);
 
-
     void generate_bootstrapping_keys(int bootstrap_slots, string filename, bool serialize);
     void generate_rotation_keys(vector<int> rotations, string filename = "", bool serialize = true, bool sum_key=true);
     void generate_bootstrapping_and_rotation_keys(vector<int> rotations, int bootstrap_slots, const string& filename, bool serialize, bool sum_key = true);
 
-    // Generates rotation keys for indices not covered at initial key-gen time and
-    // merges them into whatever automorphism keys are already loaded/generated,
-    // then re-serializes the FULL merged set to the same rotation key file — unlike
-    // generate_rotation_keys/generate_bootstrapping_and_rotation_keys, this always
-    // actually generates (it does not early-return to a load when context_loaded is
-    // true), since its purpose is specifically to add keys a prior generation/load
-    // didn't have. Caller is responsible for backing up the existing key file first.
+    // rotation keys for the missing indices, merged with the loaded ones and serialized again
     void add_and_persist_rotation_keys(vector<int> rotations, const string& filename);
 
     void load_context();
@@ -263,8 +213,7 @@ public:
     vector<int> read_batch_inferenced_label(Ctext inferencedData, int batchSize, int numClasses,  const string& predictions_file_path = "", int baseIndex = 0);
     vector<int> read_batch_inferenced_label_multiple_outputs(vector<Ctext> inferencedData,  int batchSize, int numClasses,  const string& predictions_file_path = "", int baseIndex = 0);
     vector<int> read_forward_inferenced_label_multiple_outputs(vector<Ctext>& inferencedData,  int batchSize, int numClasses,  ofstream& outFile, int baseIndex = 0);
-    /** as read_batch_inferenced_label(_multiple_outputs), for the real images of a batch completed with blank ones: only the first
-     *  numImages images are reported, as dataset images firstIndex, firstIndex + 1, ..., and recorded for the accuracy */
+    /** as read_batch_inferenced_label, for the real images of a batch completed with blank ones */
     vector<int> report_batch_labels(Ctext inferencedData, int batchSize, int numClasses, int firstIndex, int numImages, const string& predictions_file_path = "");
     vector<int> report_batch_labels_multiple_outputs(vector<Ctext>& inferencedData, int numClasses, int firstIndex, int numImages, const string& predictions_file_path = "");
 
@@ -272,11 +221,8 @@ public:
     int read_batch_minmax(vector<Ctext>& encryptedInputs, int inputChannels,  int num_slots);
     int decrypt_batch_data(vector<Ctext>& encryptedInputs, int inputChannels,  int num_slots);
     vector<double> decrypt_and_print(Ctext encryptedpackedVector, int num_slots);
-    // Decrypts just slot 0 — used by the training backward controller to print
-    // single scalar weight/bias/gradient values (each such ciphertext holds
-    // the same scalar broadcast across every slot) without a full batch decrypt.
+    // decrypts slot 0 only, to print a single value
     double decrypt_scalar(Ctext& encryptedInput);
-
 
     Ptext decrypt_data_with_key(PrivateKey<DCRTPoly> &sk,
                               Ctext encryptedinputData, int cols);
@@ -295,6 +241,5 @@ private:
     
     void keys_serialization();
 };
-
 
 #endif //FHEON_FHEONHEController_H

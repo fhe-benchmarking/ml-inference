@@ -223,11 +223,6 @@ static CryptoContext<DCRTPoly> fheon_optimize_ring(CCParams<CryptoContextCKKSRNS
         parameters.SetNumLargeDigits(foundDigits);
         parameters.SetRingDim(ring);
     }
-    if (best->GetRingDimension() != ring0) {
-        cout << "Ring optimization: ring dimension " << ring0 << " -> " << best->GetRingDimension() << " (scale "
-             << scale0 << " -> " << parameters.GetScalingModSize() << " bits, first modulus " << first0 << " -> "
-             << parameters.GetFirstModSize() << " bits, " << parameters.GetNumLargeDigits() << " key-switching digits)" << endl;
-    }
     return best;
 }
 
@@ -255,8 +250,6 @@ static CryptoContext<DCRTPoly> fheon_gen_context(CCParams<CryptoContextCKKSRNS>&
         }
     }
     if (bestDigits != digits) {
-        cout << "Key switching digits raised from " << digits << " to " << bestDigits << ": log QP then fits ring dimension "
-             << best->GetRingDimension() << " at this security level" << endl;
         parameters.SetNumLargeDigits(bestDigits);
     }
     return fheon_optimize_ring(parameters, best, numSlots, minScaleBits, maxDigits);
@@ -281,9 +274,6 @@ static CryptoContext<DCRTPoly> fheon_fill_slots(CCParams<CryptoContextCKKSRNS>& 
     parameters.SetRingDim(ringDim);
     parameters.SetBatchSize(fullSlots);
     CryptoContext<DCRTPoly> filled = GenCryptoContext(parameters);
-    cout << "Packing: the ring dimension " << ringDim << " of this security level holds " << fullSlots
-         << " slots; the model packs " << fullSlots / numSlots << "x more data (" << numSlots << " -> " << fullSlots
-         << " slots)" << endl;
     numSlots = static_cast<int>(fullSlots);
     return filled;
 }
@@ -301,14 +291,6 @@ static string fheon_security_report(const CryptoContext<DCRTPoly>& context, int 
         << " of " << n / 2 << endl;
     out << "Scale: " << parameters.GetScalingModSize() << " bits, key-switching digits: " << params->GetNumPartQ() << endl;
     out << "log Q = " << logQ << ", log QP = " << logQP;
-    if (bits != 0) {
-        SecurityLevel level = FHEONHEController::to_openfhe_security_level(bits);
-        out << " (the guidelines allow log QP <= " << StdLatticeParm::FindMaxQ(HEStd_ternary, level, n)
-            << " at this ring dimension)";
-    } else {
-        uint32_t n128 = StdLatticeParm::FindRingDim(HEStd_ternary, HEORG24_128, logQP);
-        out << " (128-bit security would need ring dimension " << n128 << " and a non-sparse secret)";
-    }
     out << endl;
     return out.str();
 }
@@ -378,7 +360,7 @@ void FHEONHEController::generate_context(int ringDim, int numSlots, int mlevelBo
     circuit_depth = mult_depth + FHECKKSRNS::GetBootstrapDepth(level_budget, secretKeyDist);
     parameters.SetMultiplicativeDepth(circuit_depth);
 
-    cout << "Building the FHE Context, security level: " << security_level_name(security_level) << endl;
+    cout << "Building the FHE Context " << endl;
     cout << "dcrtBits: "<< dcrtBits << " -- firstMod: " << firstMod << endl << "Ciphertexts depth: " 
          << circuit_depth << ", available multiplications: " << circuit_depth - 2 << endl;
    
@@ -418,9 +400,6 @@ void FHEONHEController::generate_context(int ringDim, int numSlots, int mlevelBo
     string security = fheon_security_report(context, security_level, num_slots, parameters);
     cout << "Keys Generated." << endl;
     cout << "Cyclotomic Order: " << context->GetCyclotomicOrder() << endl;
-    cout << "CKKS scheme is using ring dimension: " << ringDim  << endl;
-    cout << "Avaliable numSlots: " << numSlots << "  - halfnumSlots: " << halfnumSlots << endl;
-    cout << security;
     cout << "Ciphertexts depth: " << circuit_depth << endl; 
     cout << "Multiplication Depth: " << mult_depth - 2 << endl;
     cout << "log PQ = " << getlogPQ(keyPair.publicKey->GetPublicElements()[0]) << std::endl << std::endl;
@@ -484,14 +463,6 @@ void FHEONHEController::generate_context(int ringDim, int numSlots, int mlevelBo
     numSlots = num_slots;
     context->EvalBootstrapSetup(level_budget, bsgsDim, numSlots);
     context->EvalBootstrapKeyGen(keyPair.secretKey, numSlots);
-
-    // usint halfnumSlots = numSlots/2;
-    // context->EvalBootstrapSetup(level_budget, bsgsDim, halfnumSlots);
-    // context->EvalBootstrapKeyGen(keyPair.secretKey, halfnumSlots);
-
-    // usint quadnumSlots = numSlots/2;
-    // context->EvalBootstrapSetup(level_budget, bsgsDim, quadnumSlots);
-    // context->EvalBootstrapKeyGen(keyPair.secretKey, quadnumSlots);
 
     cout << " Keys Generated." << endl;
     ringDim = context->GetRingDimension();
@@ -696,22 +667,9 @@ void FHEONHEController::load_context() {
  * @param serialize If true, serialize and save keys to disk.
  */
 void FHEONHEController::generate_bootstrapping_keys(int bootstrap_slots, string filename, bool serialize) {
-    // Instead, (re-)run the bootstrap setup for the specific slot count used at this
-    // layer boundary so the precomputations are valid when EvalBootstrap is called.
-
-    /** values up to 16 are log2 of the slot count (the slotsValues of the standard models, e.g. 14), larger values are
-     *  slot counts (the diagonal models pass e.g. 8192): a log2 value taken as a slot count (14 slots) crashed EvalBootstrapSetup */
     if(bootstrap_slots <= 16){
         bootstrap_slots = 1 << bootstrap_slots;
     }
-
-
-    // usint quadnumSlots = numSlots/2;
-    // context->EvalBootstrapSetup(level_budget, bsgsDim, quadnumSlots);
-    // context->EvalBootstrapKeyGen(keyPair.secretKey, quadnumSlots);
-    
-    // uint32_t numSlots = context->GetRingDimension() / 2;
-    // Setup bootstrap precomputations for the exact slot count
     context->EvalBootstrapSetup(level_budget, bsgsDim, bootstrap_slots, bootstrap_correction_factor);
     context->EvalBootstrapKeyGen(keyPair.secretKey, bootstrap_slots);
     context->EvalMultKeyGen(keyPair.secretKey);
@@ -829,9 +787,6 @@ void FHEONHEController::generate_bootstrapping_and_rotation_keys(vector<int> rot
  */
 void FHEONHEController::load_bootstrapping_and_rotation_keys(int bootstrap_slots, const string& filename, bool verbose) {
     if (utils::verbose_level >= 1) cout << endl << "    Loading bootstrapping and rotations keys from " << filename << "..." << endl;
-
-    // int numSlots =  1 << bootstrap_slots;
-    // context->EvalBootstrapSetup(level_budget, bsgsDim, numSlots);
 
     context->ClearEvalMultKeys();
 	context->ClearEvalAutomorphismKeys();
@@ -955,10 +910,6 @@ void FHEONHEController::clear_rotation_keys() {
  * @param bootstrap_num_slots Number of bootstrapping slots.
  */
 void FHEONHEController::clear_bootstrapping_and_rotation_keys(int bootstrap_num_slots) {
-    //This lines would free more or less 1GB or precomputations, but requires access to the GetFHE function
-    // FHECKKSRNS* derivedPtr = dynamic_cast<FHECKKSRNS*>(context->GetScheme()->GetFHE().get());
-    // derivedPtr->m_bootPrecomMap.erase(bootstrap_num_slots);
-
     context->ClearEvalMultKeys();
     context->ClearEvalAutomorphismKeys();
     CryptoContextFactory<lbcrypto::DCRTPoly>::ReleaseAllContexts();
@@ -1675,8 +1626,7 @@ void FHEONHEController::generate_leveled_context(HEConfig config) {
     parameters.SetScalingTechnique(FLEXIBLEAUTO);
     parameters.SetMultiplicativeDepth(circuit_depth);
 
-    cout << "Building the leveled FHE Context (no bootstrapping), security level: "
-         << security_level_name(security_level) << endl;
+    cout << "Building the leveled FHE Context (no bootstrapping)" << endl;
     cout << "dcrtBits: "<< config.dcrtBits << " -- firstMod: " << config.firstMod << endl << "Ciphertexts depth: " << circuit_depth << endl;
 
     context = fheon_gen_context(parameters, num_slots, config.minScaleBits, config.maxDigits);
@@ -1698,8 +1648,6 @@ void FHEONHEController::generate_leveled_context(HEConfig config) {
 
     string security = fheon_security_report(context, security_level, num_slots, parameters);
     cout << "Keys Generated." << endl;
-    cout << "CKKS scheme is using ring dimension: " << context->GetRingDimension() << endl;
-    cout << "Avaliable numSlots: " << num_slots << endl;
     cout << security << endl;
     cout << "-----------------------------------------------------------" << endl;
 
