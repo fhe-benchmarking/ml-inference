@@ -1,37 +1,36 @@
 {
+  "model_name": "resnet20",
+  "dataset_name": "cifar10",
   "Timing": {
-    "Test dataset generation": "4.1259s",
-    "Key Generation": "0.9661s",
-    "Encrypted model preprocessing": "0.0037s",
-    "Input generation": "1.7968s",
-    "Input preprocessing": "0.0223s",
-    "Input encryption": "3.0776s",
-    "Encrypted computation": "641.9873s",
-    "Result decryption": "2.5322s",
-    "Result postprocessing": "0.003s",
-    "Harness: Run inference for harness plaintext model": "1.7912s",
-    "Harness: Run quality check": "0.0003s",
-    "Total": "656.3064s"
+    "Test dataset generation": "9.1738s",
+    "Key Generation": "22.392s",
+    "Encrypted model preprocessing": "0.0171s",
+    "Input generation": "2.0503s",
+    "Input preprocessing": "0.0027s",
+    "Input encryption": "6.7038s",
+    "Encrypted computation": "14350.8631s",
+    "Result decryption": "8.6468s",
+    "Result postprocessing": "0.0024s",
+    "Harness: Run inference for harness plaintext model": "2.0907s",
+    "Harness: Run quality check": "0.0008s",
+    "Total": "14401.9435s"
   },
   "Bandwidth": {
-    "Public and evaluation keys": "1.0G",
-    "Encrypted input": "500.3M",
-    "Encrypted results": "100.2M"
+    "Public and evaluation keys": "26.8G",
+    "Encrypted input": "2.1G",
+    "Encrypted results": "400.3M"
   },
   "Quality": {
     "Encrypted model quality": {
-      "correct_predictions": 96,
+      "correct_predictions": 93,
       "total_samples": 100,
-      "accuracy": 0.96
+      "accuracy": 0.93
     },
     "Harness model quality": {
-      "correct_predictions": 100,
+      "correct_predictions": 93,
       "total_samples": 100,
-      "accuracy": 1.0
+      "accuracy": 0.93
     }
   },
-  "Server Reported": {
-    "Encrypted computation": "628.8870000000001s",
-    "Total": "628.8870000000001s"
-  }
+  "Server Reported": {}
 }
