@@ -360,7 +360,7 @@ void FHEONHEController::generate_context(int ringDim, int numSlots, int mlevelBo
     circuit_depth = mult_depth + FHECKKSRNS::GetBootstrapDepth(level_budget, secretKeyDist);
     parameters.SetMultiplicativeDepth(circuit_depth);
 
-    cout << "Building the FHE Context " << endl;
+    cout << "Building the bootstrapped FHE Context" << endl;
     cout << "dcrtBits: "<< dcrtBits << " -- firstMod: " << firstMod << endl << "Ciphertexts depth: " 
          << circuit_depth << ", available multiplications: " << circuit_depth - 2 << endl;
    
@@ -399,10 +399,7 @@ void FHEONHEController::generate_context(int ringDim, int numSlots, int mlevelBo
 
     string security = fheon_security_report(context, security_level, num_slots, parameters);
     cout << "Keys Generated." << endl;
-    cout << "Cyclotomic Order: " << context->GetCyclotomicOrder() << endl;
-    cout << "Ciphertexts depth: " << circuit_depth << endl; 
-    cout << "Multiplication Depth: " << mult_depth - 2 << endl;
-    cout << "log PQ = " << getlogPQ(keyPair.publicKey->GetPublicElements()[0]) << std::endl << std::endl;
+    cout << security << endl;
     cout << "-----------------------------------------------------------" << endl;
     
     if(serialize){
