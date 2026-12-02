@@ -176,7 +176,6 @@ def save_run(path: Path, submission_report_path: Path, model_name: str, dataset_
     if submission_report_path.exists():
         with open(submission_report_path, "r") as f:
             server_reported_times = json.load(f)
-            print(f"{TextFormat.GREEN}         [submission] Server reported steps: {server_reported_times}{TextFormat.RESET}")
             for step_name, time_str in server_reported_times.items():
                 _timestampsReported[step_name] = f"{time_str}s"
                 print(f"{TextFormat.PURPLE}         [submission] {step_name}: {time_str}s{TextFormat.RESET}")
