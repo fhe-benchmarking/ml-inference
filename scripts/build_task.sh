@@ -24,6 +24,13 @@ LIBTORCH_ZIP_NAME="libtorch_temp.zip"
 LIBTORCH_URL="https://download.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.5.1%2Bcpu.zip"
 
 if [ ! -d "$LIBTORCH_DIR" ]; then
+    for tool in wget unzip; do
+        if ! command -v "$tool" >/dev/null 2>&1; then
+            echo "Error: '$tool' is required to download and unpack LibTorch, but it is not installed." >&2
+            echo "       Install it (e.g. 'sudo apt install $tool') and run again." >&2
+            exit 1
+        fi
+    done
     echo "Downloading LibTorch..."
     mkdir -p "$ROOT/third_party"
     cd "$ROOT/third_party"
