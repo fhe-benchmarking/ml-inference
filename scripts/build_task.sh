@@ -5,61 +5,42 @@
 #
 # This software is licensed under the terms of the Apache v2 License.
 # See the LICENSE.md file for details.
+#
+# Modified 2026 for the Poulpy submission: a cargo build of the stage binaries.
 
 # ------------------------------------------------------------
 # Usage: ./scripts/build_task.sh <TASK_DIR>
-# Compiles the files in the source directory.
+# Builds the Rust crate in <TASK_DIR> and copies its stage
+# binaries to <TASK_DIR>/build, where the harness looks for them.
 # ------------------------------------------------------------
 set -euo pipefail
 
-# Define core paths
-ROOT="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )/.." &> /dev/null && pwd )"
-TASK_DIR="$1"
+TASK_DIR="$( cd -- "$1" &> /dev/null && pwd )"
 BUILD="$TASK_DIR/build"
-NPROC=$(nproc 2>/dev/null || sysctl -n hw.ncpu || echo 4)
+STAGES=(client_key_generation server_preprocess_model client_preprocess_input client_encode_encrypt_input
+        server_encrypted_compute client_decrypt_decode client_postprocess)
 
-# --- 1. LibTorch (PyTorch C++ distribution) ---
-LIBTORCH_DIR="$ROOT/third_party/libtorch"
-LIBTORCH_ZIP_NAME="libtorch_temp.zip"
-LIBTORCH_URL="https://download.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.5.1%2Bcpu.zip"
-
-if [ ! -d "$LIBTORCH_DIR" ]; then
-    echo "Downloading LibTorch..."
-    mkdir -p "$ROOT/third_party"
-    cd "$ROOT/third_party"
-
-    # Use -O to force the output filename and avoid ".zip.1" duplicates
-    # We also remove any existing partial downloads first to be safe
-    rm -f "$LIBTORCH_ZIP_NAME"
-    wget -O "$LIBTORCH_ZIP_NAME" "$LIBTORCH_URL"
-    
-    echo "Unzipping LibTorch..."
-    unzip -q "$LIBTORCH_ZIP_NAME"
-    rm "$LIBTORCH_ZIP_NAME"
-    
-    cd "$ROOT"
-    echo "LibTorch successfully set up at $LIBTORCH_DIR"
+if ! command -v cargo > /dev/null 2>&1; then
+    echo "[build_task] ERROR: cargo not found. Install Rust with rustup, https://rustup.rs." >&2
+    exit 1
 fi
 
-# --- 2. nlohmann/json ---
-NLOHMANN_DIR="$ROOT/third_party/nlohmann"
-NLOHMANN_HEADER="$NLOHMANN_DIR/json.hpp"
-NLOHMANN_URL="https://raw.githubusercontent.com/nlohmann/json/develop/single_include/nlohmann/json.hpp"
+# rustup reads the toolchain of rust-toolchain.toml from the working directory.
+cd "$TASK_DIR"
+echo "[build_task] Building the Poulpy submission..."
+cargo build --release --locked --bins
 
-if [[ ! -f "$NLOHMANN_HEADER" ]]; then
-      echo "Downloading nlohmann/json..."
-      mkdir -p "$NLOHMANN_DIR"
-      curl -L -o "$NLOHMANN_HEADER" "$NLOHMANN_URL"
-fi
+mkdir -p "$BUILD"
+for stage in "${STAGES[@]}"; do
+    # The harness skips a stage whose binary is missing, without an error.
+    if [[ ! -x "target/release/$stage" ]]; then
+        echo "[build_task] ERROR: stage binary target/release/$stage was not built." >&2
+        exit 1
+    fi
+    # -f: a stage that is still running keeps its old file.
+    cp -f "target/release/$stage" "$BUILD/$stage"
+done
+# Not a stage: prints the parameters and validates their security.
+cp -f target/release/parameters "$BUILD/parameters"
 
-# --- 3. Build Process ---
-# We assume OpenFHE is in /third_party/openfhe or provided via CMAKE_PREFIX_PATH.
-echo "Configuring project with CMake..."
-cmake -S "$TASK_DIR" -B "$BUILD" \
-      -DCMAKE_PREFIX_PATH="$ROOT/third_party/openfhe;$ROOT/third_party/libtorch"
-
-echo "Compiling with $NPROC cores..."
-cd "$BUILD"
-make -j"$NPROC"
-
-echo "Build complete."
+echo "[build_task] Build complete."

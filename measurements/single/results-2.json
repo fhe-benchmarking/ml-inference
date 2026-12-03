@@ -1,23 +1,29 @@
 {
+  "model_name": "resnet20",
+  "dataset_name": "cifar10",
   "Timing": {
-    "Test dataset generation": "4.7884s",
-    "Key Generation": "0.9751s",
-    "Encrypted model preprocessing": "0.0037s",
-    "Input generation": "1.8093s",
-    "Input preprocessing": "0.0035s",
-    "Input encryption": "0.0936s",
-    "Encrypted computation": "7.6682s",
-    "Result decryption": "0.0842s",
-    "Result postprocessing": "0.0028s",
-    "Total": "15.4287s"
+    "Test dataset generation": "10.1216s",
+    "Key Generation": "3.6475s",
+    "Encrypted model preprocessing": "9.1301s",
+    "Input generation": "2.1517s",
+    "Input preprocessing": "0.0049s",
+    "Input encryption": "0.0374s",
+    "Encrypted computation": "0.1245s",
+    "Result decryption": "0.0362s",
+    "Result postprocessing": "0.0045s",
+    "Total": "25.2584s"
   },
   "Bandwidth": {
-    "Public and evaluation keys": "1.0G",
-    "Encrypted input": "5.0M",
-    "Encrypted results": "1.0M"
+    "Public and evaluation keys": "508.0M",
+    "Encrypted input": "1.0M",
+    "Encrypted results": "512.1K"
   },
   "Server Reported": {
-    "Encrypted computation": "6.515s",
-    "Total": "6.515s"
+    "Preprocessing, once: key loading (disk to host)": "0.28827s",
+    "Preprocessing, once: model setup (bootstrap compilation, keys to the GPU, network encoding)": "5.811189s",
+    "Preprocessing, once: warm-up (kernel compilation on a first inference, graph recording on a second)": "3.015142s",
+    "Ciphertext I/O (disk)": "0.000626s",
+    "Encrypted computation": "0.117673s",
+    "Total": "0.1183s"
   }
 }
