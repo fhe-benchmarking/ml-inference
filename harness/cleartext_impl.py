@@ -21,8 +21,6 @@ For each test case:
 import sys
 from pathlib import Path
 from utils import parse_submission_arguments
-from mnist import mnist
-from cifar10 import cifar10
 
 def main():
     """
@@ -41,12 +39,14 @@ def main():
     DATASET_NAME = sys.argv[3]
 
     match DATASET_NAME:
-        case "mnist": 
+        case "mnist":
+            from mnist import mnist
             return mnist.run_predict(
                 model_path=minst_path, 
                 pixels_file=INPUT_PATH, 
                 predictions_file=OUTPUT_PATH)
-        case "cifar10": 
+        case "cifar10":
+            from cifar10 import cifar10
             return cifar10.run_predict(
                 model_path=cifar10_path, 
                 pixels_file=INPUT_PATH, 

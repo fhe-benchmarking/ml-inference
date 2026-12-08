@@ -43,6 +43,7 @@ This execution mode is enabled by passing the `--remote` flag to the harness.
 
 #### Dependencies
 - Python 3.12+
+- Command-line tools used by the build scripts: `git`, `cmake` (3.14+), `make`, a C++17 compiler, `wget`, `curl` and `unzip`. On Debian/Ubuntu: `sudo apt install git cmake build-essential wget curl unzip`.
 - The build environment for local execution depends on OpenFHE being installed as specified in `scripts/get_openfhe.sh` and `submission/CMakeLists.txt`. See https://github.com/openfheorg/openfhe-development#installation.
 - The build environment for remote-backend execution depends on lattica-query being installed as specified in `submission_remote/requirements.txt`. See https://platformdocs.lattica.ai/how-to-guides/client-installation/how-to-install-query-client. Should be installed on a `linux_x86_64` machine.
 
