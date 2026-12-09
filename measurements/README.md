@@ -1,7 +1,8 @@
 # Measurements
 
 When running `python ./harness/run_submission.py <some-variant>`, it will generate measurement files in a sub-directory under this directory.
-Specifically, the sub-directories that it uses are `single`, `small`, `medium` and `large` for the ml-inference variants.
+Specifically, it uses `<dataset>/<size>`, where `<size>` is `single`, `small`, `medium` or `large` for the ml-inference variants (e.g. `cifar10/small`).
+Each dataset has its own sub-directory, so the measurements of one dataset do not overwrite those of another.
 
 If it is run with argument `--num_runs <n>` it will generate `<n>` measurements files called `results-1.json`, ..., `results-<n>.json`, all in the same sub-directory.
 
@@ -9,4 +10,4 @@ Before submitting your implementation, run the `run_submission.py` script with a
 
 ## Results for the reference implementation
 
-For the reference implementation we only produced measurements for single, small and medium instances. You can find these measurements in the sub-directories here, they were generated in February 2026.
+For the reference implementation we only produced measurements for single, small and medium instances. You can find these measurements in `mnist/`, they were generated in February 2026.
