@@ -83,9 +83,6 @@ if(TARGET HEXL::hexl)
     link_libraries(HEXL::hexl)
 endif()
 
-# The security level of the CKKS context (128 bits or performance efficient) is set by performanceMode in
-# include/resnet20_fheon.h
-
 # --------------------------------------------------------------------
 # 4.  Create FHEON library (HE controller and diagonal ANN controller)
 # --------------------------------------------------------------------

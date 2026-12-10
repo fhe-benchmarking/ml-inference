@@ -27,10 +27,10 @@ using namespace lbcrypto;
 /** ResNet-20 with the diagonal primitives of FHEON (HEDiagonalSingleModels/ResNet20Diagonal) */
 using ANNController = ANNDiagonalController;
 
-/** false: 128-bit security (HEORG24_128), true: performance-efficient parameters */
-const bool performanceMode = false;
-/** security level of the CKKS context in bits (0 = performance efficient), see FHEONHEController::HEConfig */
-const int resnet20SecurityLevel = performanceMode ? 0 : 128;
+/** false: 128-bit security (HEORG24_128), true: toy parameters (smaller ring, not secure) */
+const bool toyMode = false;
+/** security level of the CKKS context in bits (0 = toy parameters), see FHEONHEController::HEConfig */
+const int resnet20SecurityLevel = toyMode ? 0 : 128;
 
 /** FHEON log verbosity: 0 silent, 1 layer names, 2 timings and memory of every operation */
 const int fheonVerboseLevel = 0;

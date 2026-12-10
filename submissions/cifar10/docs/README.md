@@ -25,17 +25,18 @@ The ResNet-20 model is from FHEON's `HEDiagonalSingleModels/ResNet20Diagonal`.
 
 ## Security Level
 
-The security level is set by `performanceMode` in `include/resnet20_fheon.h`: `false` (the default) for 128 bits, `true` for the performance-efficient parameters. At 128 bits ResNet-20 satisfies the **128-bit security level** of the HomomorphicEncryption.org security guidelines, [ePrint 2024/463](https://eprint.iacr.org/2024/463).
+The security level is set by `toyMode` in `include/resnet20_fheon.h`: `false` (the default) for 128 bits, `true` for toy parameters. At 128 bits ResNet-20 satisfies the **128-bit security level** of the HomomorphicEncryption.org security guidelines, [ePrint 2024/463](https://eprint.iacr.org/2024/463).
 
 ### CKKS Parameters, 128 bits
 - **Ciphertexts depth**: 26 (11 levels after bootstrapping, level budget {3, 3})
 - **Scale / first modulus**: 48 / 52 bits, 4 key-switching digits
 - **log Q / log QP**: 1301 / 1661 (`HEORG24_128` allows log QP <= 1747 at this ring dimension)
 - **Ring dimension**: 65536
+- **Secret key distribution**: `HYBRID_TERNARY`, a uniform ternary secret key (covered by the `HEORG24` tables)
 
-### Performance-efficient parameters (`performanceMode = true`)
+### Toy parameters (`toyMode = true`)
 
-Ring dimension 32768 (16384 slots), sparse ternary secret, and same modulus chain.
+Ring dimension 32768 (16384 slots), with the same modulus chain and the same `HYBRID_TERNARY` secret key distribution, so the noise and the bootstrapping procedure are those of the 128-bit parameters. Not secure: for testing only.
 
 ---
 

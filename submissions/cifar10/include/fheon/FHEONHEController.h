@@ -51,7 +51,7 @@ using namespace utilsimages;
 using Ptext = Plaintext;
 using Ctext = Ciphertext<DCRTPoly>;
 
-/** Security level of the CKKS contexts (cmake -DSECURITY_LEVEL): 0 performance efficient, 128, 192 or 256 */
+/** Security level of the CKKS contexts (cmake -DSECURITY_LEVEL): 0 toy parameters, 128, 192 or 256 */
 #ifndef FHEON_SECURITY_LEVEL
 #define FHEON_SECURITY_LEVEL 0
 #endif
@@ -82,7 +82,7 @@ public:
         string keysFolder = "../AllHEKeys/";
         bool contextBootstrapKeys = true;   /** bootstrapping keys for numSlots, numSlots/2 and numSlots/4 */
         bool contextSumKeys = true;         /** EvalSum keys for the full batch */
-        /** 0 (performance efficient), 128, 192 or 256 bits: see FHEON_SECURITY_LEVEL */
+        /** 0 (toy parameters), 128, 192 or 256 bits: see FHEON_SECURITY_LEVEL */
         int securityLevel = FHEON_SECURITY_LEVEL;
         bool fillSlots = false;
         int minScaleBits = 0;

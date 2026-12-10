@@ -100,20 +100,21 @@ SecurityLevel FHEONHEController::to_openfhe_security_level(int bits) {
         case 192: return HEORG24_192;
         case 256: return HEORG24_256;
         default:
-            throw std::invalid_argument("FHEON security level must be 0 (performance efficient), 128, 192 or 256, not "
+            throw std::invalid_argument("FHEON security level must be 0 (toy parameters), 128, 192 or 256, not "
                                         + to_string(bits));
     }
 }
 
 string FHEONHEController::security_level_name(int bits) {
-    return bits == 0 ? string("performance efficient (HEStd_NotSet)")
+    return bits == 0 ? string("toy parameters, not secure (HEStd_NotSet)")
                      : "standard " + to_string(bits) + "-bit (HEORG24_" + to_string(bits) + ")";
 }
 
 /**
  * Sets the ring dimension, batch size, secret distribution and security level of a CKKS context.
  *
- * Performance efficient (0): the ring dimension and slots of the model, a sparse ternary secret and HEStd_NotSet.
+ * Toy parameters (0): the ring dimension and slots of the model and HEStd_NotSet, with the same secret distribution as
+ * the standard levels, so the noise and the bootstrapping procedure are those of the secure parameters.
  * Standard levels: no ring dimension. OpenFHE estimates log QP of the chain (first modulus, scale, depth and, with
  * hybrid key switching, the P moduli of the digits) and picks the smallest ring dimension the HomomorphicEncryption.org
  * security guidelines (HEORG24 tables, ePrint 2024/463) allow for that log QP at the level, then checks the actual log
@@ -126,12 +127,9 @@ string FHEONHEController::security_level_name(int bits) {
 static SecretKeyDist fheon_apply_security(CCParams<CryptoContextCKKSRNS>& parameters, int bits, int ringDim,
                                           uint32_t numSlots, bool bootstrapping) {
     SecurityLevel level = FHEONHEController::to_openfhe_security_level(bits);
-    SecretKeyDist dist;
+    SecretKeyDist dist = bootstrapping ? HYBRID_TERNARY : UNIFORM_TERNARY;
     if (level == HEStd_NotSet) {
-        dist = SPARSE_TERNARY;
         parameters.SetRingDim(1 << ringDim);
-    } else {
-        dist = bootstrapping ? HYBRID_TERNARY : UNIFORM_TERNARY;
     }
     parameters.SetBatchSize(numSlots);
     parameters.SetSecretKeyDist(dist);
@@ -259,7 +257,7 @@ static CryptoContext<DCRTPoly> fheon_gen_context(CCParams<CryptoContextCKKSRNS>&
  * Full packing at a standard level (HEConfig.fillSlots): the context generated for numSlots slots is generated again
  * with the same ring dimension (and the digits fheon_gen_context chose) and a batch size of ringDim / 2. The security of
  * the context does not change (same ring, same moduli). numSlots is updated; nothing changes when the ring already
- * holds numSlots slots or at the performance-efficient level.
+ * holds numSlots slots or with the toy parameters.
  */
 static CryptoContext<DCRTPoly> fheon_fill_slots(CCParams<CryptoContextCKKSRNS>& parameters, CryptoContext<DCRTPoly> context,
                                                 int& numSlots) {
@@ -350,7 +348,7 @@ void FHEONHEController::generate_context(int ringDim, int numSlots, int mlevelBo
     num_slots = 1 << numSlots;
     mult_depth = mlevelBootstrap;
 
-    // ring dimension, batch size, secret distribution and security level (performance efficient or a standard level)
+    // ring dimension, batch size, secret distribution and security level (toy parameters or a standard level)
     auto secretKeyDist = fheon_apply_security(parameters, security_level, ringDim, num_slots, true);
     parameters.SetScalingModSize(dcrtBits);
     parameters.SetFirstModSize(firstMod);

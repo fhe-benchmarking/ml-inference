@@ -72,9 +72,9 @@ class InstanceParams:
         """Return the intermediate  directory path."""
         return self.iodir() / "intermediate"
 
-    def measuredir(self):
-        """Return the measurements directory path."""
-        return self.rootdir / "measurements" / instance_name(self.size)
+    def measuredir(self, dataset):
+        """Return the measurements directory path of a dataset."""
+        return self.rootdir / "measurements" / dataset / instance_name(self.size)
     
     def get_batch_size(self):
         """Return the number of items in the batch."""
