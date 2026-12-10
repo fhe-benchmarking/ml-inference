@@ -32,7 +32,7 @@ The security level is set by `toyMode` in `include/resnet20_fheon.h`: `false` (t
 - **Scale / first modulus**: 48 / 52 bits, 4 key-switching digits
 - **log Q / log QP**: 1301 / 1661 (`HEORG24_128` allows log QP <= 1747 at this ring dimension)
 - **Ring dimension**: 65536
-- **Secret key distribution**: `HYBRID_TERNARY`, a uniform ternary secret key (covered by the `HEORG24` tables)
+- **Secret key distribution**: `HYBRID_TERNARY` ([OpenFHE PR #1376](https://github.com/openfheorg/openfhe-development/pull/1376)). All operations use a uniform ternary secret key, so every ciphertext and evaluation key is covered by the `HEORG24_128` tables. Only the modulus raise in CKKS bootstrapping runs under a sparse secret key, obtained by the same sparse secret encapsulation as `SPARSE_ENCAPSULATED`; this keeps the bootstrapping depth low and its precision high.
 
 ### Toy parameters (`toyMode = true`)
 
