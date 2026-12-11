@@ -16,7 +16,9 @@
 set -euo pipefail
 
 # -------- configurable -------------------------------------------------
-TAG="v1.4.0"                     # bump only after CI/Docker update
+# A tag, branch or full commit hash. The dev commit below (after v1.6.1, no release yet) adds the HYBRID_TERNARY
+# secret (openfhe-development PR #1376) and the HEORG24_* security levels (PR #1382) used for 128-bit bootstrapping.
+TAG="247c6913718fa9f86660151d9cdfdd6fc8007bcf"   # bump only after CI/Docker update
 ROOT_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )/.." &> /dev/null && pwd )"
 SRC_DIR="$ROOT_DIR/third_party/openfhe-src"          # git clone here
 INSTALL_DIR="$ROOT_DIR/third_party/openfhe"          # cmake --install here
@@ -42,13 +44,14 @@ fi
 mkdir -p "$ROOT_DIR/third_party"
 if [[ -d "$SRC_DIR/.git" ]]; then
     echo "[get_openfhe] Updating existing clone in $SRC_DIR"
-    git -C "$SRC_DIR" fetch origin tag "$TAG"
-    git -C "$SRC_DIR" checkout -q "$TAG"
 else
     echo "[get_openfhe] Cloning OpenFHE $TAG"
-    git clone --branch "$TAG" --depth 1 \
-        https://github.com/openfheorg/openfhe-development.git "$SRC_DIR"
+    git init -q "$SRC_DIR"
+    git -C "$SRC_DIR" remote add origin https://github.com/openfheorg/openfhe-development.git
 fi
+# fetching by name works for tags, branches and full commit hashes alike
+git -C "$SRC_DIR" fetch -q --depth 1 origin "$TAG"
+git -C "$SRC_DIR" checkout -q FETCH_HEAD
 
 # 2) wipe previous install if --force -----------------------------------
 if [[ $FORCE -eq 1 ]]; then

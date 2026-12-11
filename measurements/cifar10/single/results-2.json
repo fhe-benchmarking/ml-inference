@@ -1,0 +1,22 @@
+{
+  "model_name": "resnet20",
+  "dataset_name": "cifar10",
+  "Timing": {
+    "Test dataset generation": "7.9211s",
+    "Key Generation": "16.755s",
+    "Encrypted model preprocessing": "0.0055s",
+    "Input generation": "2.5114s",
+    "Input preprocessing": "0.0023s",
+    "Input encryption": "0.4075s",
+    "Encrypted computation": "141.2654s",
+    "Result decryption": "0.4896s",
+    "Result postprocessing": "0.0035s",
+    "Total": "169.3613s"
+  },
+  "Bandwidth": {
+    "Public and evaluation keys": "26.8G",
+    "Encrypted input": "22.0M",
+    "Encrypted results": "4.0M"
+  },
+  "Server Reported": {}
+}
