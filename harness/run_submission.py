@@ -97,7 +97,9 @@ def main():
     utils.run_exe_or_python(model_exec_dir, "server_preprocess_model")
     utils.log_step(3, "Encrypted model preprocessing")
 
-    # Run steps 4-10 multiple times if requested
+    # Run steps 4-10 multiple times if requested.
+    # One generator for all runs, so each run gets its own seed, derived from the base seed.
+    rng = np.random.default_rng(seed)
     for run in range(num_runs):
         if num_runs > 1:
             print(f"\n         [harness] Run {run+1} of {num_runs}")
@@ -105,8 +107,6 @@ def main():
         # 4. Client-side: Generate a new random input using harness/generate_input.py
         cmd_args = [str(size), "--dataset", dataset_name]
         if seed is not None:
-            # Use a different seed for each run but derived from the base seed
-            rng = np.random.default_rng(seed)
             genqry_seed = rng.integers(0,0x7fffffff)
             cmd_args.extend(["--seed", str(genqry_seed)])
         utils.run_exe_or_python(harness_dir, "generate_input", *cmd_args)

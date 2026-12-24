@@ -30,17 +30,20 @@ def main():
     DATASET_PATH = Path(sys.argv[1])
     DATASET_NAME = sys.argv[2]
     DATASET_PATH.parent.mkdir(parents=True, exist_ok=True)
+    # Download into the dataset folder: step 4 (generate_input.py) reads the same folder.
 
     match DATASET_NAME:
         case "mnist":
             from mnist import mnist
             return mnist.export_test_data(
+                data_dir=DATASET_PATH.parent,
                 output_file=DATASET_PATH, 
                 num_samples=10000, 
                 seed=None)
         case "cifar10":
             from cifar10 import cifar10
             return cifar10.export_test_data(
+                data_dir=DATASET_PATH.parent,
                 output_file=DATASET_PATH, 
                 num_samples=10000, 
                 seed=None)

@@ -122,8 +122,12 @@ def export_test_pixels_labels(data_dir=DATA_DIR, pixels_file="mnist_pixels.txt",
         labels_file (str): Path to the output file for labels
         num_samples (int): Number of samples to export (-1 for all)
     """
+    # The module seeds torch with RNG_SEED at import. Without `seed`, take fresh
+    # randomness, so that each call picks its own images.
     if seed is not None:
         torch.manual_seed(seed)
+    else:
+        torch.seed()
 
     # Get the total number of samples in the test dataset
     transform = transforms.Compose([

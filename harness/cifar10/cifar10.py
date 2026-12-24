@@ -169,8 +169,13 @@ def export_test_pixels_labels(data_dir=DATA_DIR, pixels_file="cifar10_pixels.txt
         labels_file (str): Path to the output file for labels
         num_samples (int): Number of samples to export (-1 for all)
     """
+    # The module seeds torch with RNG_SEED at import. Seed again here, so that each
+    # call picks its own images: from `seed`, or from fresh randomness without one.
     if seed is not None:
         np.random.seed(seed)
+        torch.manual_seed(seed)
+    else:
+        torch.seed()
 
     print("Loading CIFAR-10 test data via torchvision...")
     transform = transforms.ToTensor()
